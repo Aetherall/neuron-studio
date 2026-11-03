@@ -25,12 +25,21 @@ npm run dev
 
 Vite serves the app at `http://127.0.0.1:5173`. The interface works without loading a model. **Load model** requires WebGPU (recent Chrome or Edge) and downloads the 2.91 GB checkpoint from Hugging Face, cached by the browser after the first load.
 
+## Workspace
+
+The toolbar keeps layer navigation, inspection modes, model loading, and settings in reach. The canvas and inspector occupy separate regions: **Inspector** toggles selection details and steering, while **Search**, **Inspect**, and the activity modes open their controls in the same sidebar. Search methodology is available under **How these scores work**.
+
+**Compare responses** expands the bottom pane without replacing the graph or recipe. The prompt and run controls stay visible when results are collapsed; collapsing does not clear the output or stop generation. Drag the pane dividers to resize, or focus a divider and use arrow keys; Home/End select the size limits and double-click restores the default.
+
+On narrow screens the inspector replaces the graph rather than covering it. Close it or use **Inspector** to return to the graph. The selected-neuron label on the graph opens the inspector.
+
 ## Keep it small
 
 Native JavaScript modules, HTML, and CSS; no UI framework, router, state library, or component library. Vite builds the app, Oxlint with aexlint checks the source, Oxfmt formats it, and Playwright handles browser checks and screenshots. All tooling is development-only. The canvas renderer stays imperative rather than passing hundreds of thousands of neurons through a component tree.
 
 - `index.html`, `src/styles.css`: accessible page structure and responsive styling.
 - `src/app.js`, `src/ui.js`: interactions, state wiring, inspection views, and steering controls.
+- `src/workspace.js`: pointer and keyboard resizing for the docked panes.
 - `src/state.js`: recipe schema, validation, persistence, samples, and undo.
 - `src/scene.js`, `src/geometry.js`, `src/math.js`, `src/audio.js`: canvas rendering, navigation, and sound.
 - `src/model.js`, `src/comparison.js`: model loading, streaming, cancellation, and intervention calculations.

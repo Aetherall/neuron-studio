@@ -17,6 +17,7 @@ import { COMPACT_WIDTH, GraphScene } from "./scene.js";
 import { interventionStyle } from "./geometry.js";
 import { SpaceAudio } from "./audio.js";
 import { RuntimeController } from "./comparison.js";
+import { bindWorkspaceResize } from "./workspace.js";
 import {
   $ as query,
   $$ as queryAll,
@@ -37,7 +38,6 @@ let selection = {
     layer: state.layer,
     neuron: state.neuron,
   },
-  view = "map",
   scene = null,
   weightMode = false,
   weightSource = null,
@@ -139,7 +139,11 @@ function editRecipe(change) {
   recipeChanged();
 }
 function showSteering(open) {
+  query("#inspector").hidden = !open;
+  query("#inspector-resize").hidden = !open;
+  query("#inspector-toggle").setAttribute("aria-expanded", String(open));
   query("#steering-panel").hidden = !open;
+  scene?.setActive(!compactScreen.matches || !open);
   open && requestAnimationFrame(() => queryAll("#concept-rows [data-index]").forEach(drawEq));
   query("#expand-panel").hidden = false;
   open && showExploreMenu(false);
@@ -184,7 +188,7 @@ function toggleSample(sample) {
       : remaining;
   });
   const [layer, neuron] = sample.neurons[0];
-  enable && view === "map" && selectNeuron(layer, neuron);
+  enable && selectNeuron(layer, neuron);
 }
 function updateSamples() {
   const buttons = query("#sample-list").children;
@@ -1229,7 +1233,7 @@ function setNeuronProjector(projector) {
   updateNeuronCard();
 }
 function setActivityMode(mode) {
-  activityMode = activityMode === mode ? null : mode;
+  activityMode = activityMode === mode && !query("#inspector").hidden ? null : mode;
   weightMode = false;
   ++weightEpoch;
   query("#weight-view").setAttribute("aria-pressed", "false");
@@ -1243,8 +1247,9 @@ function setActivityMode(mode) {
     activityMode === "impact"
       ? "Steered vs unsteered model on the same text. Residual heatmap: how much each layer's output changed, as a share of its norm, on one shared scale; orange points along your edit, blue against it, grey in new directions. Chart: what each layer's attention (teal) and MLP (amber) add along the edit, in units of the edit — up reinforces, down cancels. Neurons heatmap and dots: |steered − unsteered activation| × weight norm, dots ranked within each layer. First token unavailable."
       : "|Activation| × weight norm. Dots: rank within each layer — top 1% brightest, below the median dark. Heatmap: mean per layer and token, each row scaled to its own maximum. Local contribution, not causal impact. First token unavailable.";
-  activityMode && setView("map");
+  activityMode && showSteering(true);
   updateActivity();
+  if (activityMode) query("#weight-info").scrollIntoView({ block: "nearest" });
 }
 function setWeightSource(source) {
   weightSource = source;
@@ -1254,19 +1259,12 @@ function setWeightSource(source) {
   clearActivityHistory();
   activityMode ? updateActivity() : updateWeights();
 }
-function setView(nextView) {
-  view = nextView;
-  view === "compare" && showLayerPicker(false);
+function showResults(open) {
   showExploreMenu(false);
-  document.body.classList.toggle("comparing", view === "compare");
-  query("#comparison").hidden = view !== "compare" && !document.body.classList.contains("inline-comparison");
-  queryAll("[data-page]").forEach((o) => {
-    const c = o.dataset.page === view;
-    o.classList.toggle("active", c);
-    o.setAttribute("aria-pressed", String(c));
-  });
-  query("#node-tip").hidden = true;
-  scene?.setActive(view === "map");
+  document.body.classList.toggle("results-open", open);
+  query("#comparison").hidden = !open;
+  query("#results-resize").hidden = !open;
+  query("#results-toggle").setAttribute("aria-expanded", String(open));
 }
 function selectNeuron(layer, neuron, { openPanel = false, playSound = true } = {}) {
   if (!validCoordinate(layer, neuron)) return;
@@ -1279,9 +1277,9 @@ function selectNeuron(layer, neuron, { openPanel = false, playSound = true } = {
   state.neuron = neuron;
   query("#selected-layer").textContent = `L${layer}`;
   query("#selected-neuron").textContent = `N${neuron}`;
+  query("#map-selection").textContent = `L${layer} · N${neuron}`;
   query("#layer-select").value = layer;
   showRecipeMenu(false);
-  if (view !== "compare") setView("map");
   if (openPanel) showSteering(true);
   steeringRows.render(state.neurons, selection);
   updateSummary(state, selection);
@@ -1308,9 +1306,9 @@ function showNeuronTooltip(point) {
   const coordinate = document.createElement("span");
   coordinate.textContent = `L${point.layer} · N${point.neuron}`;
   tooltip.append(coordinate);
-  const app = query(".app");
-  tooltip.style.left = Math.max(12, Math.min(point.x + 16, app.clientWidth - 175)) + "px";
-  tooltip.style.top = Math.max(90, point.y - 62) + "px";
+  const stage = query("#graph-stage");
+  tooltip.style.left = Math.max(12, Math.min(point.x + 16, stage.clientWidth - 175)) + "px";
+  tooltip.style.top = Math.max(12, point.y - 62) + "px";
 }
 const spatialLabels = Array.from(
   {
@@ -1352,7 +1350,7 @@ try {
       const A = c.map((B) => ((S = Math.max(B.x, S + 48)), S)),
         j = c.length ? (A[0] + A.at(-1) - c[0].x - c.at(-1).x) / 2 : 0,
         X = c.length
-          ? Math.max(24 - A[0] + j, Math.min(0, query(".app").clientWidth - 24 - A.at(-1) + j))
+          ? Math.max(24 - A[0] + j, Math.min(0, query("#graph-stage").clientWidth - 24 - A.at(-1) + j))
           : 0;
       for (const [B, Y] of c.entries()) {
         const le = spatialLabels[Y.layer];
@@ -1361,19 +1359,6 @@ try {
         le.setAttribute("aria-pressed", String(Y.focused));
         le.classList.toggle("hovered", Y.hovered);
       }
-    },
-    onAnchor({ x: e, y: o, orbiting: c, visible: S }) {
-      const A = query(".app"),
-        j = query("#selected-coordinate");
-      j.hidden = !S;
-      j.style.left = Math.max(12, Math.min(e - 12, A.clientWidth - j.offsetWidth - 12)) + "px";
-      const X = o < A.clientHeight * 0.42 ? o + 20 : o - 64;
-      j.style.top =
-        Math.max(
-          compactScreen.matches ? 145 : 120,
-          Math.min(X, A.clientHeight - (compactScreen.matches ? 245 : 190)),
-        ) + "px";
-      document.body.classList.toggle("orbiting", c);
     },
     onDetail(e) {
       query("#detail-toggle").setAttribute("aria-pressed", String(e));
@@ -1576,8 +1561,7 @@ window.addEventListener("neuronstudio:recipechange", () => {
   liveTimer = setTimeout(() => {
     const prompt = query("#prompt").value.trim();
     if (!liveCheckbox.checked || !comparison.connected || !prompt) return;
-    document.body.classList.add("inline-comparison");
-    query("#comparison").hidden = false;
+    showResults(true);
     comparison.compare({
       prompt,
       recipe: getRecipe(),
@@ -1659,12 +1643,15 @@ query("#activity-heatmap").addEventListener("keydown", (e) => {
   e.stopPropagation();
   (moves[0] || moves[0] === null) && selectActivityCell(moves[0], moves[1]);
 });
-addEventListener("resize", () => activityMode && drawHeatmap());
+new ResizeObserver(() => {
+  if (activityMode) drawHeatmap();
+  queryAll("#concept-rows [data-index]").forEach(drawEq);
+}).observe(query("#inspector"));
 query("#word-view").onclick = (e) => {
-  wordOpen = !wordOpen;
+  wordOpen = !wordOpen || query("#inspector").hidden;
   e.currentTarget.setAttribute("aria-pressed", String(wordOpen));
   query("#word-panel").hidden = !wordOpen;
-  wordOpen ? (setView("map"), query("#word-input").focus()) : (wordJob?.abort(), (wordJob = null));
+  wordOpen ? (showSteering(true), query("#word-input").focus()) : (wordJob?.abort(), (wordJob = null));
 };
 renderConcepts();
 query("#word-add").onclick = () => {
@@ -1883,18 +1870,18 @@ query("#concept-rows").addEventListener("focusout", (e) => {
     .querySelector(".concept-eq");
   canvas && (eqState.delete(canvas), drawEq(canvas.closest("[data-index]")));
 });
-addEventListener("resize", () => queryAll("#concept-rows [data-index]").forEach(drawEq));
 query("#word-form").onsubmit = (e) => {
   e.preventDefault();
   let word = query("#word-input").value.trim();
   word && runWordSearch(word);
 };
 query("#neuron-card-view").onclick = (e) => {
-  neuronCardOpen = !neuronCardOpen;
+  neuronCardOpen = !neuronCardOpen || query("#inspector").hidden;
   e.currentTarget.setAttribute("aria-pressed", String(neuronCardOpen));
   e.currentTarget.setAttribute("aria-label", neuronCardOpen ? "Hide neuron card" : "Show neuron card");
-  neuronCardOpen && setView("map");
+  neuronCardOpen && showSteering(true);
   updateNeuronCard();
+  if (neuronCardOpen) query("#neuron-card").scrollIntoView({ block: "nearest" });
 };
 query("#activity-view").onclick = () => setActivityMode("activity");
 query("#impact-view").onclick = () => setActivityMode("impact");
@@ -1905,8 +1892,8 @@ query("#weight-view").onclick = () => {
   query("#impact-view").setAttribute("aria-pressed", "false");
   query("#weight-title").textContent = "Down-projection weights";
   query("#weight-legend").textContent = "Brightness: layer percentile. Index order, not similarity.";
-  weightMode = !weightMode;
-  weightMode && setView("map");
+  weightMode = !weightMode || query("#inspector").hidden;
+  weightMode && showSteering(true);
   query("#weight-view").setAttribute("aria-pressed", String(weightMode));
   query("#weight-view").setAttribute(
     "aria-label",
@@ -1914,6 +1901,7 @@ query("#weight-view").onclick = () => {
   );
   query("#weight-info").hidden = !weightMode;
   updateWeights();
+  if (weightMode) query("#weight-info").scrollIntoView({ block: "nearest" });
 };
 export const studio = (window.neuronStudio = Object.freeze({
   getRecipe,
@@ -1979,17 +1967,22 @@ export const studio = (window.neuronStudio = Object.freeze({
     if (activityMode) query("#weight-detail").textContent = `Activity unavailable: ${error.message}`;
   },
 }));
-queryAll("[data-page]").forEach((e) => e.addEventListener("click", () => setView(e.dataset.page)));
-query("#back-map").onclick = () => setView("map");
+query('[data-page="compare"]').onclick = () => showResults(true);
+query("#results-toggle").onclick = () => showResults(query("#comparison").hidden);
+query("#inspector-toggle").onclick = () => showSteering(query("#inspector").hidden);
+query("#map-selection").onclick = () => showSteering(true);
+query("#toolbar-settings").onclick = () => query("#settings").click();
+query("#run-settings").onclick = () => query("#settings").click();
 query("#home").onclick = (e) => {
   e.preventDefault();
-  setView("map");
+  showResults(false);
+  if (compactScreen.matches) showSteering(false);
   scene?.reset();
   audio.reset();
 };
 query("#collapse-panel").onclick = () => {
   showSteering(false);
-  query("#explore-menu-button").focus();
+  query("#inspector-toggle").focus();
 };
 query("#expand-panel").onclick = () => {
   showSteering(true);
@@ -2000,7 +1993,7 @@ document.addEventListener("click", (e) => {
   e.target.closest("#samples-panel, #samples-button") || showSamples(false);
   e.target.closest("#explore-menu, #explore-menu-button") || showExploreMenu(false);
 });
-compactScreen.addEventListener("change", () => showSteering(false));
+compactScreen.addEventListener("change", () => showSteering(!compactScreen.matches));
 for (let e = 0; e < MODEL.layers; e++) {
   const o = document.createElement("option");
   o.value = e;
@@ -2010,7 +2003,8 @@ for (let e = 0; e < MODEL.layers; e++) {
 query("#layer-select").onchange = (e) => selectLayer(Number(e.target.value));
 query("#focus-layer").onclick = () => scene?.toggleIsolation();
 query("#reset-view").onclick = () => {
-  setView("map");
+  showExploreMenu(false);
+  if (compactScreen.matches) showSteering(false);
   scene?.reset();
   audio.reset();
 };
@@ -2212,8 +2206,7 @@ query("#prompt-form").onsubmit = async (e) => {
   };
   if (!comparison.connected) return (emit("comparisonrequest", c), toast("Load the model first."));
   query("#prompt").blur();
-  document.body.classList.add("inline-comparison");
-  setView("map");
+  showResults(true);
   await comparison.compare(c);
 };
 document.addEventListener("keydown", (e) => {
@@ -2236,7 +2229,7 @@ document.addEventListener("keydown", (e) => {
           showSamples(false),
           showExploreMenu(false),
           showSteering(false),
-          setView("map")));
+          showResults(false)));
 });
 function updateViewport() {
   if (!window.visualViewport) return;
@@ -2256,7 +2249,8 @@ window.addEventListener("pagehide", (e) => {
 window.addEventListener("pageshow", () => {
   scene?.resize();
 });
-showSteering(true);
+bindWorkspaceResize();
+showSteering(!compactScreen.matches);
 selectNeuron(selection.layer, selection.neuron, {
   openPanel: false,
   playSound: false,

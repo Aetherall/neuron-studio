@@ -60,10 +60,7 @@ const actions = {
   weights: () => document.querySelector("#weight-view").click(),
   samples: () => document.querySelector("#samples-button").click(),
   menu: () => document.querySelector("#explore-menu-button").click(),
-  compare: () => {
-    document.body.classList.add("inline-comparison");
-    document.querySelector("#comparison").hidden = false;
-  },
+  compare: () => document.querySelector("#results-toggle").click(),
 };
 
 const server = await createServer({ root, server: { host: "127.0.0.1", port: 0 } });

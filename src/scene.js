@@ -227,10 +227,9 @@ class GraphScene {
 
   viewport(camera = this.camera) {
     const compact = this.width <= COMPACT_WIDTH,
-      shortLandscape = this.height < 500 && this.width > 560,
-      topInset = shortLandscape ? 88 : compact ? 160 : 140,
-      bottomInset = shortLandscape ? 120 : compact ? 220 : 180,
-      availableHeight = Math.max(100, this.height - topInset - bottomInset),
+      topInset = 54,
+      bottomInset = 40,
+      availableHeight = Math.max(40, this.height - topInset - bottomInset),
       layerRadius = compact ? 2 : 4,
       overviewCamera = { ...camera, zoom: 1, panX: 0, panY: 0, spread: 0 };
     let halfWidth = 1,

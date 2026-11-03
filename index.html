@@ -16,69 +16,66 @@
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <symbol id="search" viewBox="0 0 24 24">
-          <circle cx="10.5" cy="10.5" r="6" />
-          <path d="m15 15 5 5" />
+          <circle cx="10.5" cy="10.5" r="6"></circle>
+          <path d="m15 15 5 5"></path>
         </symbol>
         <symbol id="magnify" viewBox="0 0 24 24">
-          <circle cx="10.5" cy="10.5" r="6.5" />
-          <path d="m15.3 15.3 4.7 4.7M10.5 7.75v5.5M7.75 10.5h5.5" />
+          <circle cx="10.5" cy="10.5" r="6.5"></circle>
+          <path d="m15.3 15.3 4.7 4.7M10.5 7.75v5.5M7.75 10.5h5.5"></path>
         </symbol>
         <symbol id="plus" viewBox="0 0 24 24">
-          <path d="M12 5v14M5 12h14" />
+          <path d="M12 5v14M5 12h14"></path>
         </symbol>
         <symbol id="close" viewBox="0 0 24 24">
-          <path d="m6 6 12 12M6 18 18 6" />
+          <path d="m6 6 12 12M6 18 18 6"></path>
         </symbol>
         <symbol id="arrow" viewBox="0 0 24 24">
-          <path d="M5 12h14m-6-6 6 6-6 6" />
+          <path d="M5 12h14m-6-6 6 6-6 6"></path>
         </symbol>
         <symbol id="reset" viewBox="0 0 24 24">
-          <path d="M4 10a8 8 0 1 1 1 8M4 4v6h6" />
+          <path d="M4 10a8 8 0 1 1 1 8M4 4v6h6"></path>
         </symbol>
         <symbol id="cube" viewBox="0 0 24 24">
-          <path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M3 8l9 4v9" />
+          <path d="m12 3 9 5v8l-9 5-9-5V8l9-5Zm0 9 9-4M3 8l9 4v9"></path>
         </symbol>
         <symbol id="compare" viewBox="0 0 24 24">
-          <rect x="3" y="5" width="18" height="14" rx="2" />
-          <path d="M12 5v14" />
+          <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+          <path d="M12 5v14"></path>
         </symbol>
         <symbol id="chevron" viewBox="0 0 24 24">
-          <path d="m8 10 4 4 4-4" />
+          <path d="m8 10 4 4 4-4"></path>
         </symbol>
         <symbol id="dots" viewBox="0 0 24 24">
-          <circle cx="5" cy="12" r="1" />
-          <circle cx="12" cy="12" r="1" />
-          <circle cx="19" cy="12" r="1" />
+          <circle cx="5" cy="12" r="1"></circle>
+          <circle cx="12" cy="12" r="1"></circle>
+          <circle cx="19" cy="12" r="1"></circle>
         </symbol>
         <symbol id="info" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 11v6m0-10h.01" />
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 11v6m0-10h.01"></path>
         </symbol>
         <symbol id="download" viewBox="0 0 24 24">
-          <path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4" />
+          <path d="M12 3v12m-4-4 4 4 4-4M4 17v4h16v-4"></path>
         </symbol>
         <symbol id="sound" viewBox="0 0 24 24">
-          <path d="M11 4 6 8H3v8h3l5 4V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" />
+          <path d="M11 4 6 8H3v8h3l5 4V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"></path>
         </symbol>
-        <symbol id="muted" viewBox="0 0 24 24"><path d="M11 4 6 8H3v8h3l5 4V4Zm5 5 5 6m0-6-5 6" /></symbol>
+        <symbol id="muted" viewBox="0 0 24 24">
+          <path d="M11 4 6 8H3v8h3l5 4V4Zm5 5 5 6m0-6-5 6"></path>
+        </symbol>
       </defs>
     </svg>
     <main class="app">
-      <div class="scene-background" aria-hidden="true"></div>
-      <canvas
-        id="scene"
-        tabindex="0"
-        aria-label="3D neuron layers. Drag to orbit, Shift-drag to pan. Click a layer to traverse. Scroll or pinch to zoom. Arrow keys select adjacent neurons; Alt and arrow keys orbit. Page Up and Page Down change layers."
-      ></canvas>
-      <canvas id="overlay" aria-hidden="true"></canvas>
-      <div
-        id="spatial-layer-labels"
-        class="spatial-layer-labels"
-        role="group"
-        aria-label="Layers in space"
-      ></div>
       <header class="header">
         <a href="#" id="home" class="brand" aria-label="Neuron Studio home">neuron</a>
+        <div class="model-line">
+          <span id="model-state" class="model-state" aria-hidden="true"></span>
+          <span id="load-status" class="load-status" role="status" aria-live="polite"
+            >Qwen3.5-4B · UD-Q4_K_XL · 2.91 GB</span
+          >
+          <button id="load-model" class="load-button" type="button">Load model</button>
+          <div id="load-progress" class="load-progress" hidden=""></div>
+        </div>
         <div class="header-actions">
           <button
             id="samples-button"
@@ -86,299 +83,477 @@
             aria-expanded="false"
             aria-controls="samples-panel"
           >
-            Samples <span id="samples-count" class="samples-count" hidden></span
-            ><svg aria-hidden="true"><use href="#chevron" /></svg>
+            Samples <span id="samples-count" class="samples-count" hidden=""></span
+            ><svg aria-hidden="true"><use href="#chevron"></use></svg>
           </button>
           <button
             id="reset-recipe"
             class="header-button"
             aria-label="Reset steering"
             title="Clear every steered neuron"
-            disabled
+            disabled=""
           >
-            <svg aria-hidden="true"><use href="#reset" /></svg><span class="reset-label">Reset</span>
+            <svg aria-hidden="true"><use href="#reset"></use></svg><span class="reset-label">Reset</span>
+          </button>
+          <button id="toolbar-settings" class="header-button" type="button" aria-label="Generation settings">
+            Settings</button
+          ><button
+            id="inspector-toggle"
+            class="header-button"
+            type="button"
+            aria-controls="inspector"
+            aria-expanded="false"
+          >
+            Inspector
           </button>
         </div>
       </header>
-      <div id="samples-panel" class="samples-panel glass" hidden>
+      <div class="workspace-toolbar">
+        <nav class="layer-navigation" aria-label="Layer navigation">
+          <button
+            id="layer-up"
+            class="icon-button"
+            aria-label="Previous layer"
+            title="Previous layer · Page Up"
+          >
+            <svg aria-hidden="true"><path d="m6 14 6-6 6 6"></path></svg>
+          </button>
+          <div class="layer-stack-control" id="layer-stack-control">
+            <button
+              id="layer-stack-button"
+              aria-expanded="false"
+              aria-controls="layer-picker"
+              title="Browse layers"
+            >
+              <span class="stack-glyph" aria-hidden="true"><i></i><i></i><i></i></span
+              ><span id="layer-current">Layer 14</span
+              ><svg aria-hidden="true"><use href="#chevron"></use></svg>
+            </button>
+            <div id="layer-picker" class="layer-picker glass" hidden="">
+              <div class="layer-picker-heading">32 layers <span>Choose a layer</span></div>
+              <div id="layer-list" class="layer-list" role="group" aria-label="All model layers"></div>
+            </div>
+          </div>
+          <button id="layer-down" class="icon-button" aria-label="Next layer" title="Next layer · Page Down">
+            <svg aria-hidden="true"><path d="m6 10 6 6 6-6"></path></svg>
+          </button>
+          <span class="layer-nav-divider"></span>
+          <button
+            id="detail-toggle"
+            class="icon-button"
+            aria-label="Inspect individual neurons"
+            aria-pressed="false"
+            title="Inspect individual neurons"
+          >
+            <svg aria-hidden="true"><use href="#magnify"></use></svg>
+          </button>
+        </nav>
+        <nav class="utility-dock" aria-label="Space controls">
+          <button
+            id="word-view"
+            class="icon-button"
+            type="button"
+            aria-label="Find neurons for a word"
+            aria-pressed="false"
+            title="Find neurons for a word"
+          >
+            Search
+          </button>
+          <button
+            id="neuron-card-view"
+            class="icon-button"
+            type="button"
+            aria-label="Show neuron card"
+            aria-pressed="false"
+            title="Neuron card: what this neuron writes and fires on"
+          >
+            Inspect
+          </button>
+          <button
+            id="activity-view"
+            class="icon-button"
+            type="button"
+            aria-label="Show live neuron activity"
+            aria-pressed="false"
+            title="Live neuron activity"
+          >
+            Activity
+          </button>
+          <button
+            id="impact-view"
+            class="icon-button"
+            type="button"
+            aria-label="Show live intervention magnitude"
+            aria-pressed="false"
+            title="Live intervention magnitude"
+          >
+            Impact
+          </button>
+          <button
+            id="weight-view"
+            class="icon-button"
+            type="button"
+            aria-label="Show weight magnitudes"
+            aria-pressed="false"
+            title="Weight magnitudes"
+          >
+            Weights
+          </button>
+
+          <button
+            id="sound-toggle"
+            class="icon-button"
+            aria-label="Mute sound"
+            aria-pressed="true"
+            title="Sound on"
+          >
+            <svg aria-hidden="true"><use href="#sound"></use></svg>
+          </button>
+          <button
+            id="explore-menu-button"
+            class="icon-button"
+            aria-label="Explore options"
+            aria-expanded="false"
+            aria-controls="explore-menu"
+            title="Explore options"
+          >
+            <svg aria-hidden="true"><use href="#dots"></use></svg>
+          </button>
+        </nav>
+      </div>
+      <div class="workspace">
+        <section id="graph-stage" class="graph-stage" aria-label="Neuron map">
+          <div class="scene-background" aria-hidden="true"></div>
+          <button
+            id="map-selection"
+            class="map-selection"
+            type="button"
+            aria-controls="inspector"
+            title="Inspect selected neuron"
+          >
+            L14 · N0
+          </button>
+          <canvas
+            id="scene"
+            tabindex="0"
+            aria-label="3D neuron layers. Drag to orbit, Shift-drag to pan. Click a layer to traverse. Scroll or pinch to zoom. Arrow keys select adjacent neurons; Alt and arrow keys orbit. Page Up and Page Down change layers."
+          ></canvas
+          ><canvas id="overlay" aria-hidden="true"></canvas>
+          <div
+            id="spatial-layer-labels"
+            class="spatial-layer-labels"
+            role="group"
+            aria-label="Layers in space"
+          ></div>
+          <div id="node-tip" class="node-tip" hidden=""></div>
+          <div id="navigation-hint" class="navigation-hint">
+            Drag to orbit <span>·</span> Click a layer <span>·</span> Scroll to zoom
+          </div>
+        </section>
+        <div
+          id="inspector-resize"
+          hidden
+          class="pane-resize"
+          role="separator"
+          tabindex="0"
+          aria-label="Resize inspector"
+          aria-orientation="vertical"
+          aria-controls="inspector"
+          aria-valuemin="300"
+          aria-valuemax="560"
+          aria-valuenow="350"
+        ></div>
+        <aside id="inspector" class="inspector" aria-label="Inspector" hidden>
+          <div class="inspector-heading">
+            <h2>Inspector</h2>
+            <button id="collapse-panel" class="icon-button" aria-label="Collapse inspector">
+              <svg>
+                <use href="#close"></use>
+              </svg>
+            </button>
+          </div>
+          <div class="inspector-scroll">
+            <section class="selection-controls" aria-label="Selected neuron">
+              <h2>Selected neuron</h2>
+              <div class="selection-navigation">
+                <div
+                  id="selected-coordinate"
+                  class="selected-coordinate"
+                  role="group"
+                  aria-label="Neuron selection"
+                >
+                  <button id="coordinate-search" title="Find a neuron" aria-label="Find a neuron">
+                    <span id="selected-layer">L14</span><span class="coordinate-divider">·</span
+                    ><span id="selected-neuron">N0</span><i class="selection-swatch" hidden=""></i>
+                  </button>
+                </div>
+                <button
+                  id="neuron-previous"
+                  class="icon-button"
+                  aria-label="Previous neuron"
+                  title="Previous neuron"
+                >
+                  ‹</button
+                ><button
+                  id="find-neuron"
+                  class="icon-button"
+                  aria-label="Find neuron"
+                  title="Find neuron · ⌘ K"
+                >
+                  <svg aria-hidden="true"><use href="#search"></use></svg></button
+                ><button id="neuron-next" class="icon-button" aria-label="Next neuron" title="Next neuron">
+                  ›
+                </button>
+              </div>
+              <div class="strength-control">
+                <label for="strength">Strength</label>
+                <input
+                  id="strength"
+                  type="range"
+                  min="-3"
+                  max="3"
+                  step="0.05"
+                  value="0"
+                  aria-label="Selected neuron strength"
+                />
+                <input
+                  id="strength-value"
+                  type="number"
+                  min="-3"
+                  max="3"
+                  step="0.01"
+                  value="0"
+                  aria-label="Exact neuron strength"
+                /><span id="strength-state" class="strength-state">Neutral · additive</span>
+              </div>
+            </section>
+            <div id="left-stack">
+              <div id="weight-info" role="status" aria-live="polite" hidden="">
+                <strong id="weight-title">Down-projection weights</strong>
+                <p id="weight-detail"></p>
+                <div id="activity-picker" hidden="">
+                  <label class="sr-only" for="activity-token">Captured token</label
+                  ><select id="activity-token" aria-label="Captured token"></select
+                  ><label id="activity-follow-label"
+                    ><input id="activity-follow" type="checkbox" checked="" />Live</label
+                  >
+                </div>
+                <div id="activity-heatmap-panel" hidden="">
+                  <div id="impact-metric" role="group" aria-label="Heatmap metric" hidden="">
+                    <button type="button" data-metric="residual" aria-pressed="true">Residual</button
+                    ><button type="button" data-metric="neurons" aria-pressed="false">Neurons</button>
+                  </div>
+                  <canvas
+                    id="activity-heatmap"
+                    tabindex="0"
+                    role="img"
+                    aria-label="Activity heatmap of layers by generated tokens. Click a cell to inspect it; arrow keys change token and layer."
+                  ></canvas>
+                  <div id="activity-heatmap-range"></div>
+                  <div id="flow-panel" hidden="">
+                    <canvas
+                      id="flow-chart"
+                      role="img"
+                      aria-label="Per-layer propagation of the steering for the selected token. Click a column to select its layer."
+                    ></canvas>
+                    <p id="flow-summary"></p>
+                  </div>
+                  <div id="activity-top"></div>
+                </div>
+                <details class="context-help">
+                  <summary>About this view</summary>
+                  <p id="weight-legend">Brightness: layer percentile. Index order, not similarity.</p>
+                </details>
+              </div>
+              <section id="word-panel" hidden="">
+                <form id="word-form">
+                  <input
+                    id="word-input"
+                    type="text"
+                    placeholder="A word, e.g. ocean"
+                    aria-label="Word"
+                    autocomplete="off"
+                    spellcheck="false"
+                  /><button type="submit">Find</button
+                  ><button
+                    id="word-add"
+                    type="button"
+                    disabled=""
+                    title="Add a slider that steers the residual stream toward this word's concept"
+                  >
+                    + Concept
+                  </button>
+                </form>
+                <p id="word-status" aria-live="polite"></p>
+                <p id="word-tokens"></p>
+                <div class="nc-label">
+                  Steers toward it · best neuron per layer; sign = dose sign, brighter = stronger
+                </div>
+                <div id="word-concept" class="word-list"></div>
+                <div class="nc-label">Writes it · + dose makes the model say it</div>
+                <div id="word-up" class="word-list"></div>
+                <div class="nc-label">Writes against it · + dose suppresses it</div>
+                <div id="word-down" class="word-list"></div>
+                <div class="nc-label">Fires on it · vs other words in the same sentences</div>
+                <div id="word-fires" class="word-list"></div>
+                <details class="context-help">
+                  <summary>How these scores work</summary>
+                  <p>
+                    Steers: per layer, how well the neuron's output lines up with the residual-stream
+                    difference between the word and the control words, in standard deviations of that layer.
+                    Writes: cosine between the neuron's output direction and the word's unembedding (mean
+                    removed), through the final norm; most reliable in late layers. Fires: mean z-score of the
+                    activation on the word's last token in three short sentences, against 12 control words.
+                  </p>
+                </details>
+              </section>
+              <section id="neuron-card" aria-live="polite" hidden="">
+                <strong id="nc-title"></strong>
+                <div class="nc-label">Pushes up</div>
+                <div id="nc-up" class="nc-tokens"></div>
+                <div class="nc-label">Pushes down</div>
+                <div id="nc-down" class="nc-tokens"></div>
+                <p id="nc-projection-status"></p>
+                <div class="nc-label">Fires on</div>
+                <ol id="nc-contexts"></ol>
+                <p id="nc-note"></p>
+              </section>
+            </div>
+            <aside class="steering-panel glass" id="steering-panel" aria-label="Steering controls" hidden="">
+              <div class="panel-heading">
+                <h2>Steering <span id="active-count">0</span></h2>
+              </div>
+              <div id="concept-rows"></div>
+              <div id="steering-rows"></div>
+              <button id="add-selected" class="add-selected" hidden="">
+                Add selected neuron
+                <svg>
+                  <use href="#plus"></use>
+                </svg>
+              </button>
+              <div class="panel-footer">
+                <button id="add-neuron" class="add-button">
+                  <svg>
+                    <use href="#plus"></use></svg
+                  >Add neuron
+                </button>
+                <span class="relative-label">relative dose</span>
+                <button
+                  id="recipe-menu-button"
+                  class="icon-button"
+                  aria-label="Recipe options"
+                  aria-expanded="false"
+                >
+                  <svg>
+                    <use href="#dots"></use>
+                  </svg>
+                </button>
+              </div>
+              <div class="recipe-menu" id="recipe-menu" hidden="">
+                <button id="clear-recipe">Clear steering</button>
+                <button id="undo">Undo change<kbd>⌘ Z</kbd></button>
+                <div class="menu-line"></div>
+                <button id="export">
+                  Export recipe<svg>
+                    <use href="#download"></use>
+                  </svg>
+                </button>
+                <button id="import">Import recipe<span>↗</span></button>
+                <button id="settings">Generation settings</button>
+                <button id="method">
+                  About this method<svg>
+                    <use href="#info"></use>
+                  </svg>
+                </button>
+              </div>
+            </aside>
+          </div>
+        </aside>
+      </div>
+      <section id="results-pane" class="results-pane" aria-label="Comparison workspace">
+        <div
+          id="results-resize"
+          class="pane-resize"
+          role="separator"
+          tabindex="0"
+          hidden=""
+          aria-label="Resize results"
+          aria-orientation="horizontal"
+          aria-controls="results-pane"
+          aria-valuemin="220"
+          aria-valuemax="700"
+          aria-valuenow="340"
+        ></div>
+        <div class="results-heading">
+          <button id="results-toggle" type="button" aria-expanded="false" aria-controls="comparison">
+            Compare responses <svg aria-hidden="true"><use href="#chevron"></use></svg></button
+          ><label class="live-control" title="Regenerate after neuron edits"
+            ><input id="live-comparison" type="checkbox" />Live</label
+          ><button id="run-settings" class="text-button" type="button">Generation settings</button>
+        </div>
+        <section class="comparison" id="comparison" hidden="">
+          <div class="output-grid">
+            <article class="output-card glass">
+              <div class="output-header">
+                <span class="baseline-dot"> </span>Original<span>BASELINE</span>
+              </div>
+              <div id="baseline-output" class="output-body">
+                <div class="output-empty">
+                  <span>○</span>
+                  <p>Original response</p>
+                  <small>Load the model to begin.</small>
+                </div>
+              </div>
+              <div class="output-footer">
+                <span>No intervention</span>
+                <span id="baseline-stats">— tokens</span>
+              </div>
+            </article>
+            <article class="output-card steered glass">
+              <div class="output-header">
+                <span class="steered-dot"> </span>Steered<span id="steered-count">0 NEURONS</span>
+              </div>
+              <div id="steered-output" class="output-body">
+                <div class="output-empty">
+                  <span>✳</span>
+                  <p>Steered response</p>
+                  <small>Your recipe will be applied here.</small>
+                </div>
+              </div>
+              <div class="output-footer">
+                <span id="steered-summary">No intervention</span>
+                <span id="steered-stats">— tokens</span>
+              </div>
+            </article>
+          </div>
+        </section>
+        <div class="input-dock">
+          <form class="composer" id="prompt-form">
+            <label class="sr-only" for="prompt">Comparison prompt</label>
+            <textarea
+              id="prompt"
+              rows="1"
+              maxlength="20000"
+              placeholder="Ask a question…"
+              title="Enter to send · Shift+Enter for a new line"
+            ></textarea>
+            <button id="run" type="submit" aria-label="Run comparison" title="Run comparison">
+              <svg aria-hidden="true"><use href="#arrow"></use></svg>
+            </button>
+          </form>
+        </div>
+      </section>
+      <div id="samples-panel" class="samples-panel glass" hidden="">
         <div class="samples-heading">Samples <span>tap to toggle</span></div>
         <div id="sample-list" class="sample-list" role="group" aria-label="Sample recipes"></div>
       </div>
-      <nav class="layer-navigation" aria-label="Layer navigation">
-        <button
-          id="layer-up"
-          class="icon-button"
-          aria-label="Previous layer"
-          title="Previous layer · Page Up"
-        >
-          <svg aria-hidden="true"><path d="m6 14 6-6 6 6" /></svg>
-        </button>
-        <div class="layer-stack-control" id="layer-stack-control">
-          <button
-            id="layer-stack-button"
-            aria-expanded="false"
-            aria-controls="layer-picker"
-            title="Browse layers"
-          >
-            <span class="stack-glyph" aria-hidden="true"><i></i><i></i><i></i></span
-            ><span id="layer-current">Layer 14</span><svg aria-hidden="true"><use href="#chevron" /></svg>
-          </button>
-          <div id="layer-picker" class="layer-picker glass" hidden>
-            <div class="layer-picker-heading">32 layers <span>Choose a layer</span></div>
-            <div id="layer-list" class="layer-list" role="group" aria-label="All model layers"></div>
-          </div>
-        </div>
-        <button id="layer-down" class="icon-button" aria-label="Next layer" title="Next layer · Page Down">
-          <svg aria-hidden="true"><path d="m6 10 6 6 6-6" /></svg>
-        </button>
-        <span class="layer-nav-divider"></span>
-        <button
-          id="detail-toggle"
-          class="icon-button"
-          aria-label="Inspect individual neurons"
-          aria-pressed="false"
-          title="Inspect individual neurons"
-        >
-          <svg aria-hidden="true"><use href="#magnify" /></svg>
-        </button>
-      </nav>
-      <div
-        id="selected-coordinate"
-        class="selected-coordinate"
-        role="group"
-        aria-label="Neuron selection"
-        hidden
-      >
-        <button id="coordinate-search" title="Find a neuron" aria-label="Find a neuron">
-          <span id="selected-layer">L14</span><span class="coordinate-divider">·</span
-          ><span id="selected-neuron">N0</span><i class="selection-swatch" hidden></i>
-        </button>
-      </div>
-      <p id="selection-meta" class="sr-only" aria-live="polite"></p>
-      <div id="node-tip" class="node-tip" hidden></div>
-      <aside class="steering-panel glass" id="steering-panel" aria-label="Steering controls" hidden>
-        <div class="panel-heading">
-          <h2>Steering <span id="active-count">0</span></h2>
-          <button id="collapse-panel" class="icon-button" aria-label="Collapse steering controls">
-            <svg>
-              <use href="#close" />
-            </svg>
-          </button>
-        </div>
-        <div id="concept-rows"></div>
-        <div id="steering-rows"></div>
-        <button id="add-selected" class="add-selected" hidden>
-          Add selected neuron
-          <svg>
-            <use href="#plus" />
-          </svg>
-        </button>
-        <div class="panel-footer">
-          <button id="add-neuron" class="add-button">
-            <svg>
-              <use href="#plus" /></svg
-            >Add neuron
-          </button>
-          <span class="relative-label">relative dose</span>
-          <button
-            id="recipe-menu-button"
-            class="icon-button"
-            aria-label="Recipe options"
-            aria-expanded="false"
-          >
-            <svg>
-              <use href="#dots" />
-            </svg>
-          </button>
-        </div>
-        <div class="recipe-menu" id="recipe-menu" hidden>
-          <button id="clear-recipe">Clear steering</button>
-          <button id="undo">Undo change<kbd>⌘ Z</kbd></button>
-          <div class="menu-line"></div>
-          <button id="export">
-            Export recipe<svg>
-              <use href="#download" />
-            </svg>
-          </button>
-          <button id="import">Import recipe<span>↗</span></button>
-          <button id="settings">Generation settings</button>
-          <button id="method">
-            About this method<svg>
-              <use href="#info" />
-            </svg>
-          </button>
-        </div>
-      </aside>
-      <section class="comparison" id="comparison" hidden>
-        <div class="comparison-title">
-          <span>Compare responses</span>
-          <button id="back-map" class="text-button">Back to graph <span>↗</span></button>
-        </div>
-        <div class="output-grid">
-          <article class="output-card glass">
-            <div class="output-header"><span class="baseline-dot"> </span>Original<span>BASELINE</span></div>
-            <div id="baseline-output" class="output-body">
-              <div class="output-empty">
-                <span>○</span>
-                <p>Original response</p>
-                <small>Load the model to begin.</small>
-              </div>
-            </div>
-            <div class="output-footer">
-              <span>No intervention</span>
-              <span id="baseline-stats">— tokens</span>
-            </div>
-          </article>
-          <article class="output-card steered glass">
-            <div class="output-header">
-              <span class="steered-dot"> </span>Steered<span id="steered-count">0 NEURONS</span>
-            </div>
-            <div id="steered-output" class="output-body">
-              <div class="output-empty">
-                <span>✳</span>
-                <p>Steered response</p>
-                <small>Your recipe will be applied here.</small>
-              </div>
-            </div>
-            <div class="output-footer">
-              <span id="steered-summary">No intervention</span>
-              <span id="steered-stats">— tokens</span>
-            </div>
-          </article>
-        </div>
-      </section>
-      <div class="input-dock">
-        <div class="model-line">
-          <span id="model-state" class="model-state" aria-hidden="true"></span>
-          <span id="load-status" class="load-status" role="status" aria-live="polite"
-            >Qwen3.5-4B · UD-Q4_K_XL · 2.91 GB</span
-          >
-          <button id="load-model" class="load-button" type="button">Load model</button>
-          <div id="load-progress" class="load-progress" hidden></div>
-        </div>
-        <form class="composer" id="prompt-form">
-          <label class="sr-only" for="prompt">Comparison prompt</label>
-          <textarea
-            id="prompt"
-            rows="1"
-            maxlength="20000"
-            placeholder="Ask a question…"
-            title="Enter to send · Shift+Enter for a new line"
-          ></textarea>
-          <button id="run" type="submit" aria-label="Run comparison" title="Run comparison">
-            <svg aria-hidden="true"><use href="#arrow" /></svg>
-          </button>
-        </form>
-        <div class="strength-control">
-          <label for="strength">Strength</label>
-          <input
-            id="strength"
-            type="range"
-            min="-3"
-            max="3"
-            step="0.05"
-            value="0"
-            aria-label="Selected neuron strength"
-          />
-          <input
-            id="strength-value"
-            type="number"
-            min="-3"
-            max="3"
-            step="0.01"
-            value="0"
-            aria-label="Exact neuron strength"
-          /><span id="strength-state" class="strength-state">Neutral · additive</span>
-        </div>
-      </div>
-      <nav class="utility-dock" aria-label="Space controls">
-        <button
-          id="word-view"
-          class="icon-button"
-          type="button"
-          aria-label="Find neurons for a word"
-          aria-pressed="false"
-          title="Find neurons for a word"
-        >
-          Aa
-        </button>
-        <button
-          id="neuron-card-view"
-          class="icon-button"
-          type="button"
-          aria-label="Show neuron card"
-          aria-pressed="false"
-          title="Neuron card: what this neuron writes and fires on"
-        >
-          N
-        </button>
-        <button
-          id="activity-view"
-          class="icon-button"
-          type="button"
-          aria-label="Show live neuron activity"
-          aria-pressed="false"
-          title="Live neuron activity"
-        >
-          A
-        </button>
-        <button
-          id="impact-view"
-          class="icon-button"
-          type="button"
-          aria-label="Show live intervention magnitude"
-          aria-pressed="false"
-          title="Live intervention magnitude"
-        >
-          Δ
-        </button>
-        <button
-          id="weight-view"
-          class="icon-button"
-          type="button"
-          aria-label="Show weight magnitudes"
-          aria-pressed="false"
-          title="Weight magnitudes"
-        >
-          W
-        </button>
-        <label class="live-control" title="Regenerate after neuron edits"
-          ><input id="live-comparison" type="checkbox" />Live</label
-        >
-        <button id="neuron-previous" class="icon-button" aria-label="Previous neuron" title="Previous neuron">
-          ‹
-        </button>
-        <button id="find-neuron" class="icon-button" aria-label="Find neuron" title="Find neuron · ⌘ K">
-          <svg aria-hidden="true"><use href="#search" /></svg>
-        </button>
-        <button id="neuron-next" class="icon-button" aria-label="Next neuron" title="Next neuron">›</button>
-        <button
-          id="sound-toggle"
-          class="icon-button"
-          aria-label="Mute sound"
-          aria-pressed="true"
-          title="Sound on"
-        >
-          <svg aria-hidden="true"><use href="#sound" /></svg>
-        </button>
-        <button
-          id="explore-menu-button"
-          class="icon-button"
-          aria-label="Explore options"
-          aria-expanded="false"
-          aria-controls="explore-menu"
-          title="Explore options"
-        >
-          <svg aria-hidden="true"><use href="#dots" /></svg>
-        </button>
-      </nav>
-      <div id="explore-menu" class="explore-menu glass" hidden>
+      <div id="explore-menu" class="explore-menu glass" hidden="">
         <div class="menu-heading">Your space</div>
         <button id="expand-panel" aria-controls="steering-panel" aria-expanded="false">
           Steering recipe <span id="collapsed-count">0</span>
         </button>
         <button data-page="compare">
-          Compare responses <svg aria-hidden="true"><use href="#compare" /></svg>
+          Compare responses <svg aria-hidden="true"><use href="#compare"></use></svg>
         </button>
         <button id="reset-view">Reset view <span>R</span></button>
         <div class="zoom-menu">
@@ -390,115 +565,27 @@
           <select id="layer-select"></select
         ></label>
         <button id="focus-layer" aria-pressed="false">
-          Isolate layer <svg aria-hidden="true"><use href="#cube" /></svg>
+          Isolate layer <svg aria-hidden="true"><use href="#cube"></use></svg>
         </button>
         <button id="about">
-          About this space <svg aria-hidden="true"><use href="#info" /></svg>
+          About this space <svg aria-hidden="true"><use href="#info"></use></svg>
         </button>
         <div class="menu-status">
           <span id="data-status">Index order · 96 × 96</span
           ><span id="runtime-status">Runtime not connected</span>
         </div>
       </div>
-      <div id="left-stack">
-        <div id="weight-info" role="status" aria-live="polite" hidden>
-          <strong id="weight-title">Down-projection weights</strong>
-          <p id="weight-detail"></p>
-          <div id="activity-picker" hidden>
-            <label class="sr-only" for="activity-token">Captured token</label
-            ><select id="activity-token" aria-label="Captured token"></select
-            ><label id="activity-follow-label"
-              ><input id="activity-follow" type="checkbox" checked />Live</label
-            >
-          </div>
-          <div id="activity-heatmap-panel" hidden>
-            <div id="impact-metric" role="group" aria-label="Heatmap metric" hidden>
-              <button type="button" data-metric="residual" aria-pressed="true">Residual</button
-              ><button type="button" data-metric="neurons" aria-pressed="false">Neurons</button>
-            </div>
-            <canvas
-              id="activity-heatmap"
-              tabindex="0"
-              role="img"
-              aria-label="Activity heatmap of layers by generated tokens. Click a cell to inspect it; arrow keys change token and layer."
-            ></canvas>
-            <div id="activity-heatmap-range"></div>
-            <div id="flow-panel" hidden>
-              <canvas
-                id="flow-chart"
-                role="img"
-                aria-label="Per-layer propagation of the steering for the selected token. Click a column to select its layer."
-              ></canvas>
-              <p id="flow-summary"></p>
-            </div>
-            <div id="activity-top"></div>
-          </div>
-          <p id="weight-legend">Brightness: layer percentile. Index order, not similarity.</p>
-        </div>
-        <section id="word-panel" hidden>
-          <form id="word-form">
-            <input
-              id="word-input"
-              type="text"
-              placeholder="A word, e.g. ocean"
-              aria-label="Word"
-              autocomplete="off"
-              spellcheck="false"
-            /><button type="submit">Find</button
-            ><button
-              id="word-add"
-              type="button"
-              disabled
-              title="Add a slider that steers the residual stream toward this word's concept"
-            >
-              + Concept
-            </button>
-          </form>
-          <p id="word-status" aria-live="polite"></p>
-          <p id="word-tokens"></p>
-          <div class="nc-label">
-            Steers toward it · best neuron per layer; sign = dose sign, brighter = stronger
-          </div>
-          <div id="word-concept" class="word-list"></div>
-          <div class="nc-label">Writes it · + dose makes the model say it</div>
-          <div id="word-up" class="word-list"></div>
-          <div class="nc-label">Writes against it · + dose suppresses it</div>
-          <div id="word-down" class="word-list"></div>
-          <div class="nc-label">Fires on it · vs other words in the same sentences</div>
-          <div id="word-fires" class="word-list"></div>
-          <p>
-            Steers: per layer, how well the neuron's output lines up with the residual-stream difference
-            between the word and the control words, in standard deviations of that layer. Writes: cosine
-            between the neuron's output direction and the word's unembedding (mean removed), through the final
-            norm; most reliable in late layers. Fires: mean z-score of the activation on the word's last token
-            in three short sentences, against 12 control words.
-          </p>
-        </section>
-        <section id="neuron-card" aria-live="polite" hidden>
-          <strong id="nc-title"></strong>
-          <div class="nc-label">Pushes up</div>
-          <div id="nc-up" class="nc-tokens"></div>
-          <div class="nc-label">Pushes down</div>
-          <div id="nc-down" class="nc-tokens"></div>
-          <p id="nc-projection-status"></p>
-          <div class="nc-label">Fires on</div>
-          <ol id="nc-contexts"></ol>
-          <p id="nc-note"></p>
-        </section>
-      </div>
-      <div id="navigation-hint" class="navigation-hint">
-        Drag to orbit <span>·</span> Click a layer <span>·</span> Scroll to zoom
-      </div>
+      <p id="selection-meta" class="sr-only" aria-live="polite"></p>
     </main>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <input id="recipe-file" type="file" accept="application/json,.json" hidden />
+    <input id="recipe-file" type="file" accept="application/json,.json" hidden="" />
     <dialog id="search-dialog">
       <form id="search-form">
         <div class="dialog-head">
           <h2 id="search-title">Find a neuron</h2>
-          <button class="icon-button" type="button" data-close aria-label="Close search">
+          <button class="icon-button" type="button" data-close="" aria-label="Close search">
             <svg>
-              <use href="#close" />
+              <use href="#close"></use>
             </svg>
           </button>
         </div>
@@ -511,7 +598,7 @@
               max="31"
               value="14"
               enterkeyhint="go"
-              required
+              required=""
             />
           </label>
           <label
@@ -522,7 +609,7 @@
               max="9215"
               value="0"
               enterkeyhint="go"
-              required
+              required=""
             />
           </label>
         </div>
@@ -537,9 +624,9 @@
     <dialog id="settings-dialog">
       <div class="dialog-head">
         <h2>Generation settings</h2>
-        <button class="icon-button" data-close aria-label="Close generation settings">
+        <button class="icon-button" data-close="" aria-label="Close generation settings">
           <svg>
-            <use href="#close" />
+            <use href="#close"></use>
           </svg>
         </button>
       </div>
@@ -550,16 +637,16 @@
       <button id="save-settings" class="primary-button">
         Save settings
         <svg>
-          <use href="#arrow" />
+          <use href="#arrow"></use>
         </svg>
       </button>
     </dialog>
     <dialog id="info-dialog">
       <div class="dialog-head">
         <h2 id="info-title">Inside the model</h2>
-        <button class="icon-button" data-close aria-label="Close information">
+        <button class="icon-button" data-close="" aria-label="Close information">
           <svg>
-            <use href="#close" />
+            <use href="#close"></use>
           </svg>
         </button>
       </div>
