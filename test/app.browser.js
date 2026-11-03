@@ -31,6 +31,20 @@ async function workspaceAction(page, action) {
 async function recipeAction(page, action) {
   await openSteering(page);
   await page.locator("#recipe-menu-button").click();
+  const bounds = await page.locator("#recipe-menu").evaluate((menu) => {
+    const popup = menu.getBoundingClientRect();
+    const workspace = document.querySelector(".workspace").getBoundingClientRect();
+    return {
+      top: popup.top,
+      bottom: popup.bottom,
+      workspaceTop: workspace.top,
+      workspaceBottom: workspace.bottom,
+    };
+  });
+  assert.ok(
+    bounds.top >= bounds.workspaceTop - 1 && bounds.bottom <= bounds.workspaceBottom + 1,
+    "recipe menu remains inside the workspace, including with an empty recipe",
+  );
   await page.locator(`#${action}`).click();
 }
 
@@ -241,6 +255,47 @@ async function checkWorkspaceMenu(page) {
   for (const id of ["samples-button", "reset-recipe", "toolbar-settings", "find-neuron", "sound-toggle"]) {
     assert.equal(await page.locator(`#explore-menu #${id}`).count(), 1);
   }
+  for (const id of ["camera-details", "runtime-details"]) {
+    const details = page.locator(`#${id}`);
+    assert.equal(await details.getAttribute("open"), null, `${id} starts collapsed`);
+    await details.locator("summary").click();
+    assert.notEqual(await details.getAttribute("open"), null);
+    if (id === "camera-details") {
+      const layer = await page.locator("#layer-select").inputValue();
+      const next = String((Number(layer) + 1) % 32);
+      await page.locator("#layer-select").selectOption(next);
+      assert.equal(await page.locator("#selected-layer").textContent(), `L${next}`);
+      assert.equal(await page.locator("#layer-current").textContent(), `Layer ${next}`);
+      if (!(await page.locator("#explore-menu").isVisible())) await trigger.click();
+      await page.locator("#layer-select").selectOption(layer);
+      if (!(await page.locator("#explore-menu").isVisible())) await trigger.click();
+    } else {
+      assert.equal(await page.locator("#runtime-status").isVisible(), true);
+      assert.equal(await page.locator("#data-status").isVisible(), true);
+    }
+    await details.locator("summary").click();
+    assert.equal(await details.getAttribute("open"), null);
+  }
+  assert.equal(await page.locator("#reset-recipe").getAttribute("aria-label"), "Reset steering");
+  assert.equal(await page.locator("#reset-recipe").innerText(), "Clear steering");
+  for (const id of ["samples-button", "find-neuron", "expand-panel", "reset-recipe"]) {
+    assert.equal(
+      await page
+        .locator(`#${id}`)
+        .evaluate((button) => button.closest(".workspace-menu-group").getAttribute("aria-labelledby")),
+      "menu-workspace",
+    );
+  }
+  for (const id of ["toolbar-settings", "sound-toggle", "about"]) {
+    assert.equal(
+      await page
+        .locator(`#${id}`)
+        .evaluate((button) => button.closest(".workspace-menu-group").getAttribute("aria-labelledby")),
+      "menu-preferences",
+    );
+  }
+  assert.equal(await page.locator("#zoom-in").isVisible(), false);
+  assert.equal(await page.locator("#runtime-status").isVisible(), false);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#explore-menu").isVisible(), false);
   assert.equal(await trigger.getAttribute("aria-expanded"), "false");
@@ -497,7 +552,13 @@ async function checkPaneResize(page) {
           initial: spec.initial,
         };
       const app = document.querySelector(".app");
-      const max = Math.max(140, app.clientHeight - document.querySelector(".header").offsetHeight - 140);
+      const max = Math.max(
+        140,
+        app.clientHeight -
+          document.querySelector(".header").offsetHeight -
+          document.querySelector("#mobile-context").offsetHeight -
+          140,
+      );
       return { min: Math.min(220, max), max, initial: app.clientHeight * 0.38 };
     }, spec);
     assert.equal(await handle.getAttribute("role"), "separator");
@@ -561,6 +622,226 @@ async function checkPaneResize(page) {
   await page.locator("#collapse-explore").click();
   await assertDetails(page, false);
   await assertLayout(page);
+}
+
+async function checkConceptDisclosures(page) {
+  await openSteering(page);
+  const first = page.locator('.concept-row[data-index="0"]');
+  const second = page.locator('.concept-row[data-index="1"]');
+  const disclosure = (row) => row.locator('[data-concept="disclosure"]');
+  const assertExpanded = async (row, expanded) => {
+    assert.equal(await disclosure(row).getAttribute("aria-expanded"), String(expanded));
+    assert.equal(await row.locator(".concept-editor").isVisible(), expanded);
+    assert.equal(await row.locator('[data-concept="lock"]').isVisible(), expanded);
+    assert.equal(await row.locator(".concept-summary").isVisible(), true);
+    assert.equal(
+      await disclosure(row).getAttribute("aria-controls"),
+      await row.locator(".concept-editor").getAttribute("id"),
+    );
+  };
+  await assertExpanded(first, false);
+  await assertExpanded(second, false);
+  assert.equal(await first.locator(".concept-summary").textContent(), "Amplitude ×0.50 · 2 active layers");
+  assert.equal(
+    await second.locator(".concept-summary").textContent(),
+    "Amplitude ×1.00 · 1 active layer · disabled",
+  );
+  const initial = await recipe(page);
+  const persisted = await stored(page);
+  assert.equal(await page.locator("#undo").isDisabled(), true);
+  await disclosure(first).click();
+  await assertExpanded(first, true);
+  await assertExpanded(second, false);
+  await disclosure(second).click();
+  await assertExpanded(first, true);
+  await assertExpanded(second, true);
+  await disclosure(first).click();
+  await assertExpanded(first, false);
+  await assertExpanded(second, true);
+  assert.deepEqual(await recipe(page), initial, "disclosures do not edit the recipe");
+  assert.deepEqual(await stored(page), persisted, "disclosures do not persist recipe edits");
+  assert.equal(await page.locator("#undo").isDisabled(), true, "disclosures do not create undo history");
+  await disclosure(first).click();
+  await first.locator('[data-concept="toggle"]').click();
+  await assertExpanded(first, true);
+  await assertExpanded(second, true);
+  assert.equal(
+    await first.locator('[data-concept="toggle"]').evaluate((button) => button === document.activeElement),
+    true,
+  );
+  assert.match(await first.locator(".concept-summary").textContent(), /disabled$/);
+  await page.locator("#strength-value").fill("-0.5");
+  await page.locator("#strength-value").press("Enter");
+  assert.equal((await recipe(page)).intervention.neurons[0].dose, -0.5);
+  await assertExpanded(first, true);
+  await assertExpanded(second, true);
+  await first.locator('[data-concept="lock"]').click();
+  assert.equal(await first.locator('[data-concept="lock"]').getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await first.locator('[data-concept="lock"]').evaluate((button) => button === document.activeElement),
+    true,
+  );
+  const eq = first.locator(".concept-eq");
+  await eq.focus();
+  await page.keyboard.press("0");
+  assert.deepEqual((await recipe(page)).intervention.concepts[0].gains, Array(32).fill(0));
+  await page.keyboard.press("ArrowUp");
+  assert.deepEqual((await recipe(page)).intervention.concepts[0].gains, Array(32).fill(0.01));
+  assert.equal(await eq.evaluate((canvas) => canvas === document.activeElement), true);
+  await first.locator(".concept-amp-bar").focus();
+  await page.keyboard.press("ArrowDown");
+  assert.equal((await recipe(page)).intervention.concepts[0].amplitude, 0.455);
+  await disclosure(first).click();
+  await assertExpanded(first, false);
+  assert.equal(
+    await first.locator(".concept-summary").textContent(),
+    "Amplitude ×0.46 · 32 active layers · disabled",
+  );
+  await first.locator('[data-concept="toggle"]').click();
+  await assertExpanded(first, false);
+  await assertExpanded(second, true);
+  assert.equal(await first.locator(".concept-summary").textContent(), "Amplitude ×0.46 · 32 active layers");
+  const edited = await recipe(page);
+  const editedStorage = await stored(page);
+  await disclosure(first).click();
+  await disclosure(first).click();
+  assert.deepEqual(await recipe(page), edited, "closing retains the edited gains and amplitude");
+  assert.deepEqual(await stored(page), editedStorage);
+  await recipeAction(page, "undo");
+  assert.equal(
+    (await recipe(page)).intervention.concepts[0].enabled,
+    false,
+    "undo skips disclosure-only changes",
+  );
+  await assertExpanded(first, false);
+  await assertExpanded(second, true);
+  await disclosure(second).click();
+}
+
+async function alignInspector(page) {
+  await page.locator(".workspace").evaluate((workspace) => {
+    workspace.scrollTop +=
+      document.querySelector("#inspector").getBoundingClientRect().top -
+      workspace.getBoundingClientRect().top;
+  });
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+}
+
+async function checkPopulatedInspector(page, mobile) {
+  await page.locator("#neuron-next").click();
+  assert.equal(await page.locator("#add-selected").isVisible(), true);
+  await alignInspector(page);
+  const bounds = async () =>
+    page.evaluate(() => {
+      const rect = (selector) => {
+        const { x, y, right, bottom } = document.querySelector(selector).getBoundingClientRect();
+        return { x, y, right, bottom };
+      };
+      const scroll = document.querySelector(".inspector-scroll");
+      return {
+        workspace: rect(".workspace"),
+        inspector: rect("#inspector"),
+        footer: rect("#inspector .panel-footer"),
+        add: rect("#add-selected"),
+        scrollHeight: scroll.scrollHeight,
+        clientHeight: scroll.clientHeight,
+        footerOutsideScroll: !scroll.contains(document.querySelector("#inspector .recipe-actions")),
+      };
+    });
+  const before = await bounds();
+  assert.equal(before.footerOutsideScroll, true);
+  assert.ok(before.scrollHeight > before.clientHeight, "long recipe has an independent scrollbar");
+  for (const control of [before.footer, before.add]) {
+    for (const outer of [before.inspector, before.workspace]) {
+      assert.ok(
+        control.x >= outer.x - 1 &&
+          control.right <= outer.right + 1 &&
+          control.y >= outer.y - 1 &&
+          control.bottom <= outer.bottom + 1,
+        "recipe actions remain inside the aligned inspector and workspace",
+      );
+    }
+  }
+  await page.locator(".inspector-scroll").evaluate((scroll) => {
+    scroll.scrollTop = scroll.scrollHeight;
+  });
+  const after = await bounds();
+  assert.deepEqual(after.footer, before.footer, "scrolling recipe rows leaves the footer stationary");
+  assert.deepEqual(after.add, before.add, "Add selected stays reachable while the recipe scrolls");
+  const last = await page.locator('#steering-rows [data-key="23:1023"]').boundingBox();
+  const scroll = await page.locator(".inspector-scroll").boundingBox();
+  assert.ok(
+    last.y >= scroll.y - 1 && last.y + last.height <= scroll.y + scroll.height + 1,
+    "scrolling the recipe reveals its last neuron",
+  );
+  await page.locator("#recipe-menu-button").click();
+  assert.equal(await page.locator("#recipe-menu").isVisible(), true);
+  const menu = await page.locator("#recipe-menu").evaluate((element) => {
+    const { top, bottom } = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return { top, bottom, position: style.position, maxHeight: style.maxHeight, overflow: style.overflowY };
+  });
+  assert.equal(menu.position, "absolute");
+  assert.notEqual(menu.maxHeight, "none");
+  assert.match(menu.overflow, /auto|scroll/);
+  assert.ok(
+    menu.top >= before.workspace.y - 1 && menu.bottom <= before.footer.y + 1,
+    "recipe menu opens above the actions without leaving the workspace",
+  );
+  await page.locator("#recipe-menu-button").click();
+  assert.equal(await page.locator("#mobile-context").isVisible(), mobile);
+}
+
+async function checkMobileContext(page, mobile) {
+  await page.locator('#steering-rows [data-key="0:1000"] [data-action="toggle"]').click();
+  await page.locator(".workspace").evaluate((workspace) => {
+    workspace.scrollTop = 0;
+  });
+  await page.waitForFunction(() => document.querySelector("#mobile-context").hidden);
+  await openDetails(page);
+  await page.locator("#results-toggle").click();
+  await openSteering(page);
+  if (mobile) {
+    await page.locator(".workspace").evaluate((workspace) => {
+      workspace.scrollTop +=
+        document.querySelector(".graph-pane").getBoundingClientRect().bottom -
+        workspace.getBoundingClientRect().top -
+        Math.min(120, workspace.clientHeight / 2) -
+        30;
+    });
+    await page.waitForFunction(() => document.querySelector("#mobile-context").hidden);
+  }
+  await alignInspector(page);
+  if (mobile) await page.locator("#mobile-context").waitFor({ state: "visible" });
+  assert.equal(await page.locator("#mobile-context").isVisible(), mobile);
+  assert.equal(await page.locator("#mobile-selection-summary").textContent(), "L0 N1000 · -0.50 · disabled");
+  const state = await recipe(page);
+  const persisted = await stored(page);
+  const outputs = await page.locator("#baseline-output, #steered-output").allTextContents();
+  if (mobile) {
+    await page.locator("#back-to-graph").click();
+    assert.equal(await page.locator("#mobile-context").isVisible(), false);
+    assert.equal(
+      await page.locator("#coordinate-search").evaluate((button) => button === document.activeElement),
+      true,
+    );
+    assert.equal(await page.locator(".workspace").evaluate((workspace) => workspace.scrollTop), 0);
+    await assertInspector(page, true);
+    await assertDetails(page, true);
+    await assertResults(page, true);
+    assert.deepEqual(await recipe(page), state);
+    assert.deepEqual(await stored(page), persisted);
+    assert.deepEqual(await page.locator("#baseline-output, #steered-output").allTextContents(), outputs);
+    await alignInspector(page);
+    await page.locator("#mobile-context").waitFor({ state: "visible" });
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.waitForFunction(() => document.querySelector("#mobile-context").hidden);
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+  await page.locator("#results-toggle").click();
+  await page.locator("#collapse-explore").click();
 }
 
 test("built app works without loading the model", { timeout: 120_000 }, async (t) => {
@@ -772,6 +1053,72 @@ test("built app works without loading the model", { timeout: 120_000 }, async (t
           await context.close();
         }
       });
+    }
+    for (const [name, viewport] of [
+      ["desktop", { width: 1440, height: 1000 }],
+      ["mobile", { width: 390, height: 844 }],
+    ]) {
+      await t.test(
+        `${name} populated recipe disclosures and pinned actions`,
+        { timeout: 30_000 },
+        async () => {
+          const context = await browser.newContext({ viewport });
+          const page = await context.newPage();
+          page.setDefaultTimeout(8_000);
+          const errors = [];
+          page.on("pageerror", (error) => errors.push(error.message));
+          try {
+            await page.goto(origin);
+            await page.evaluate(() =>
+              localStorage.setItem(
+                "neuron-studio-v1",
+                JSON.stringify({
+                  layer: 0,
+                  neuron: 1000,
+                  prompt: "A preserved recipe prompt.",
+                  neurons: Array.from({ length: 24 }, (_, layer) => ({
+                    layer,
+                    neuron: 1000 + layer,
+                    dose: -0.75,
+                    mode: "add",
+                    enabled: false,
+                  })),
+                  concepts: [
+                    {
+                      word: "ocean",
+                      gains: Array.from({ length: 32 }, (_, layer) => (layer < 2 ? 0.5 : 0)),
+                      amplitude: 0.5,
+                      unit: "measured",
+                      locked: false,
+                      cumulative: false,
+                      enabled: true,
+                    },
+                    {
+                      word: "forest",
+                      gains: Array.from({ length: 32 }, (_, layer) => (layer === 4 ? 1 : 0)),
+                      amplitude: 1,
+                      unit: "norm",
+                      locked: false,
+                      cumulative: false,
+                      enabled: false,
+                    },
+                  ],
+                }),
+              ),
+            );
+            await page.reload();
+            await page.waitForFunction(() => window.neuronStudio);
+            assert.equal(await page.locator("#mobile-context").isVisible(), false);
+            await checkConceptDisclosures(page);
+            await checkMobileContext(page, name === "mobile");
+            await checkPopulatedInspector(page, name === "mobile");
+            assert.equal(await page.locator("#prompt").inputValue(), "A preserved recipe prompt.");
+            assert.deepEqual(errors, []);
+          } finally {
+            await context.close();
+          }
+        },
+      );
     }
     await t.test("responsive workspace stays docked and accessible", { timeout: 45_000 }, async (t) => {
       for (const viewport of [

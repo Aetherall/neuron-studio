@@ -27,13 +27,15 @@ Vite serves the app at `http://127.0.0.1:5173`. The interface works without load
 
 ## Workspace
 
-The single header contains model loading, **Details**, **Steering**, and **Workspace options** (the three-dot menu). Samples, reset, settings, sound, and other workspace actions live in that menu. Layer navigation, neuron selection, and strength share compact controls beside the graph; the layer picker also has previous/next buttons.
+The single header contains model loading, **Details**, **Steering**, and **Workspace options** (the three-dot menu). Samples, clear steering, settings, sound, and other actions are grouped in that menu; camera controls and runtime details expand separately. Layer navigation, neuron selection, and strength share compact controls beside the graph; the layer picker also has previous/next buttons.
 
 **Details** toggles the left pane, where Search, Inspect, and activity tools can be enabled together. **Steering** toggles the recipe on the right. Both panes can stay open together, alongside comparison results, and collapse or resize independently. Search methodology is available under **How these scores work**.
 
+Concepts start as compact summaries; expand each independently to edit its curve. New concepts open for editing, and collapsing never changes their values. Add and recipe actions stay below the scrolling recipe list. **Selected neuron strength** changes only the selected neuron, adding it to the recipe if needed.
+
 **Compare responses** expands the bottom pane without replacing the graph or recipe. The prompt and run controls stay visible when results are collapsed; collapsing does not clear the output or stop generation. Drag the pane dividers to resize, or focus a divider and use arrow keys; Home/End select the size limits and double-click restores the default.
 
-On narrow screens, open side panes stack below the graph in a scrollable workspace rather than replacing it. **Details** and **Steering** still toggle independently; opening one does not close the other.
+On narrow screens, open side panes stack below the graph in a scrollable workspace rather than replacing it. **Details** and **Steering** still toggle independently; opening one does not close the other. When the graph is mostly scrolled away, a compact selection summary and **Back to graph** keep its context accessible without closing panes or results. Long recipes scroll within Steering so its actions remain in reach.
 
 ## Keep it small
 

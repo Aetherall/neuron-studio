@@ -12,7 +12,9 @@ export function bindWorkspaceResize() {
   const app = document.querySelector(".app");
   const workspace = document.querySelector(".workspace");
   const header = document.querySelector(".header");
-  const resultsLimit = () => Math.max(140, app.clientHeight - header.offsetHeight - 140);
+  const mobileContext = document.querySelector("#mobile-context");
+  const resultsLimit = () =>
+    Math.max(140, app.clientHeight - header.offsetHeight - mobileContext.offsetHeight - 140);
   const left = {
     handle: document.querySelector("#explore-resize"),
     pane: document.querySelector("#explore-panel"),
@@ -135,6 +137,7 @@ export function bindWorkspaceResize() {
     resizeFrame = null;
     fitColumns();
     app.style.setProperty("--results-max-height", `${resultsLimit()}px`);
+    app.style.setProperty("--workspace-height", `${workspace.clientHeight}px`);
     app.style.setProperty("--header-bottom", `${header.offsetTop + header.offsetHeight}px`);
     for (const spec of panes) {
       const maximum = spec.maximum();
@@ -149,5 +152,6 @@ export function bindWorkspaceResize() {
   const observer = new ResizeObserver(() => {
     if (resizeFrame === null) resizeFrame = requestAnimationFrame(updateLayout);
   });
-  for (const element of [app, workspace, header, ...panes.map(({ pane }) => pane)]) observer.observe(element);
+  for (const element of [app, workspace, header, mobileContext, ...panes.map(({ pane }) => pane)])
+    observer.observe(element);
 }

@@ -108,6 +108,10 @@
           </button>
         </div>
       </header>
+      <div id="mobile-context" class="mobile-context" hidden>
+        <span id="mobile-selection-summary"></span>
+        <button id="back-to-graph" type="button">↑ Back to graph</button>
+      </div>
 
       <div class="workspace">
         <div class="graph-pane">
@@ -183,7 +187,7 @@
               </button>
             </div>
             <div class="strength-control">
-              <label for="strength">Strength</label>
+              <label for="strength">Selected neuron strength</label>
               <input
                 id="strength"
                 type="range"
@@ -419,48 +423,50 @@
             <aside class="steering-panel glass" id="steering-panel" aria-label="Steering controls" hidden="">
               <div id="concept-rows"></div>
               <div id="steering-rows"></div>
-              <button id="add-selected" class="add-selected" hidden="">
-                Add selected neuron
+            </aside>
+          </div>
+          <div class="recipe-actions">
+            <button id="add-selected" class="add-selected" hidden="">
+              Add selected neuron
+              <svg>
+                <use href="#plus"></use>
+              </svg>
+            </button>
+            <div class="panel-footer">
+              <button id="add-neuron" class="add-button">
                 <svg>
-                  <use href="#plus"></use>
+                  <use href="#plus"></use></svg
+                >Add neuron
+              </button>
+              <span class="relative-label">relative dose</span>
+              <button
+                id="recipe-menu-button"
+                class="icon-button"
+                aria-label="Recipe options"
+                aria-expanded="false"
+              >
+                <svg>
+                  <use href="#dots"></use>
                 </svg>
               </button>
-              <div class="panel-footer">
-                <button id="add-neuron" class="add-button">
-                  <svg>
-                    <use href="#plus"></use></svg
-                  >Add neuron
-                </button>
-                <span class="relative-label">relative dose</span>
-                <button
-                  id="recipe-menu-button"
-                  class="icon-button"
-                  aria-label="Recipe options"
-                  aria-expanded="false"
-                >
-                  <svg>
-                    <use href="#dots"></use>
-                  </svg>
-                </button>
-              </div>
-              <div class="recipe-menu" id="recipe-menu" hidden="">
-                <button id="clear-recipe">Clear steering</button>
-                <button id="undo">Undo change<kbd>⌘ Z</kbd></button>
-                <div class="menu-line"></div>
-                <button id="export">
-                  Export recipe<svg>
-                    <use href="#download"></use>
-                  </svg>
-                </button>
-                <button id="import">Import recipe<span>↗</span></button>
-                <button id="settings">Generation settings</button>
-                <button id="method">
-                  About this method<svg>
-                    <use href="#info"></use>
-                  </svg>
-                </button>
-              </div>
-            </aside>
+            </div>
+            <div class="recipe-menu" id="recipe-menu" hidden="">
+              <button id="clear-recipe">Clear steering</button>
+              <button id="undo">Undo change<kbd>⌘ Z</kbd></button>
+              <div class="menu-line"></div>
+              <button id="export">
+                Export recipe<svg>
+                  <use href="#download"></use>
+                </svg>
+              </button>
+              <button id="import">Import recipe<span>↗</span></button>
+              <button id="settings">Generation settings</button>
+              <button id="method">
+                About this method<svg>
+                  <use href="#info"></use>
+                </svg>
+              </button>
+            </div>
           </div>
         </aside>
       </div>
@@ -547,45 +553,60 @@
         <div id="sample-list" class="sample-list" role="group" aria-label="Sample recipes"></div>
       </div>
       <div id="explore-menu" class="explore-menu glass" hidden="">
-        <div class="menu-heading">Workspace</div>
-        <button id="samples-button" aria-expanded="false" aria-controls="samples-panel">
-          Samples <span id="samples-count" class="samples-count" hidden=""></span
-          ><svg aria-hidden="true"><use href="#chevron"></use></svg></button
-        ><button id="reset-recipe" aria-label="Reset steering" title="Clear every steered neuron" disabled="">
-          <svg aria-hidden="true"><use href="#reset"></use></svg
-          ><span class="reset-label">Reset</span></button
-        ><button id="toolbar-settings" type="button" aria-label="Generation settings">Settings</button
-        ><button id="find-neuron" aria-label="Find neuron" title="Find neuron · ⌘ K">
-          <svg aria-hidden="true"><use href="#search"></use></svg>Find a neuron</button
-        ><button id="sound-toggle" aria-label="Mute sound" aria-pressed="true" title="Sound on">
-          <span>Sound on</span>
-          <svg aria-hidden="true"><use href="#sound"></use></svg>
-        </button>
-        <button id="expand-panel" aria-controls="steering-panel" aria-expanded="false">
-          Steering recipe <span id="collapsed-count">0</span>
-        </button>
-        <button data-page="compare">
-          Compare responses <svg aria-hidden="true"><use href="#compare"></use></svg>
-        </button>
-        <button id="reset-view">Reset view <span>R</span></button>
-        <div class="zoom-menu">
-          <span>Zoom</span><button id="zoom-out" aria-label="Zoom out">−</button
-          ><button id="zoom-in" aria-label="Zoom in">+</button>
-        </div>
-        <label class="layer-menu" for="layer-select"
-          >Layer
-          <select id="layer-select"></select
-        ></label>
-        <button id="focus-layer" aria-pressed="false">
-          Isolate layer <svg aria-hidden="true"><use href="#cube"></use></svg>
-        </button>
-        <button id="about">
-          About this space <svg aria-hidden="true"><use href="#info"></use></svg>
-        </button>
-        <div class="menu-status">
-          <span id="data-status">Index order · 96 × 96</span
-          ><span id="runtime-status">Runtime not connected</span>
-        </div>
+        <section class="workspace-menu-group" aria-labelledby="menu-workspace">
+          <h2 id="menu-workspace" class="menu-heading">Workspace</h2>
+          <button id="samples-button" aria-expanded="false" aria-controls="samples-panel">
+            Samples <span id="samples-count" class="samples-count" hidden></span>
+            <svg aria-hidden="true"><use href="#chevron"></use></svg>
+          </button>
+          <button id="find-neuron" aria-label="Find neuron" title="Find neuron · ⌘ K">
+            Find a neuron <svg aria-hidden="true"><use href="#search"></use></svg>
+          </button>
+          <button id="expand-panel" aria-controls="steering-panel" aria-expanded="false">
+            Steering recipe <span id="collapsed-count">0</span>
+          </button>
+          <button data-page="compare">
+            Compare responses <svg aria-hidden="true"><use href="#compare"></use></svg>
+          </button>
+          <button id="reset-recipe" aria-label="Reset steering" title="Clear steering" disabled>
+            <span class="reset-label">Clear steering</span>
+            <svg aria-hidden="true"><use href="#reset"></use></svg>
+          </button>
+        </section>
+        <details id="camera-details" class="workspace-menu-group">
+          <summary class="menu-heading">Camera &amp; layers</summary>
+          <button id="reset-view">Reset view <span>R</span></button>
+          <div class="zoom-menu">
+            <span>Zoom</span><button id="zoom-out" aria-label="Zoom out">−</button>
+            <button id="zoom-in" aria-label="Zoom in">+</button>
+          </div>
+          <label class="layer-menu" for="layer-select"
+            >Layer
+            <select id="layer-select"></select
+          ></label>
+          <button id="focus-layer" aria-pressed="false">
+            Isolate layer <svg aria-hidden="true"><use href="#cube"></use></svg>
+          </button>
+        </details>
+        <section class="workspace-menu-group" aria-labelledby="menu-preferences">
+          <h2 id="menu-preferences" class="menu-heading">Preferences &amp; help</h2>
+          <button id="toolbar-settings" type="button" aria-label="Generation settings">
+            Generation settings
+          </button>
+          <button id="sound-toggle" aria-label="Mute sound" aria-pressed="true" title="Sound on">
+            <span>Sound on</span><svg aria-hidden="true"><use href="#sound"></use></svg>
+          </button>
+          <button id="about">
+            About this space <svg aria-hidden="true"><use href="#info"></use></svg>
+          </button>
+          <details id="runtime-details">
+            <summary>Runtime details</summary>
+            <div class="menu-status">
+              <span id="data-status">Index order · 96 × 96</span>
+              <span id="runtime-status">Runtime not connected</span>
+            </div>
+          </details>
+        </section>
       </div>
       <p id="selection-meta" class="sr-only" aria-live="polite"></p>
     </main>

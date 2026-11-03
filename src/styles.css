@@ -106,7 +106,7 @@ svg {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-rows: auto minmax(72px, 1fr) auto;
+  grid-template-rows: auto auto minmax(72px, 1fr) auto;
   width: calc(100% - 20px);
   height: calc(var(--viewport-height, 100dvh) - 20px);
   margin: 10px;
@@ -142,6 +142,7 @@ svg {
   pointer-events: none;
 }
 .header {
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -440,8 +441,8 @@ svg {
 }
 .strength-control {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) 56px;
-  grid-template-rows: repeat(2, 22px);
+  grid-template-columns: 112px minmax(0, 1fr) 56px;
+  grid-template-rows: 28px 20px;
   align-items: center;
   gap: 0 6px;
   flex: 1 1 260px;
@@ -451,8 +452,9 @@ svg {
   grid-column: 1;
   grid-row: 1;
   align-self: end;
-  color: #b3b3ba;
+  color: #ccccd2;
   font-size: 12px;
+  line-height: 14px;
 }
 input[type="range"] {
   --fill: 66.666%;
@@ -539,13 +541,20 @@ input[type="range"] {
   overscroll-behavior: contain;
   animation: menu-in 0.22s ease-out;
 }
+.workspace-menu-group + .workspace-menu-group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
 .menu-heading {
+  margin: 0;
+  font-weight: 400;
   padding: 10px 12px;
   color: var(--muted);
   font-size: 12px;
   letter-spacing: 0.5px;
 }
-.explore-menu > button,
+.workspace-menu-group > button,
 .zoom-menu,
 .layer-menu {
   display: flex;
@@ -559,10 +568,11 @@ input[type="range"] {
   text-align: left;
   font-size: 14px;
 }
-.explore-menu > button:hover {
+.workspace-menu-group > button:hover,
+.explore-menu summary:hover {
   background: #ffffff0a;
 }
-.explore-menu > button > span:not(.reset-label, .samples-count) {
+.workspace-menu-group > button > span:not(.reset-label, .samples-count) {
   color: var(--muted);
   font-size: 12px;
 }
@@ -574,7 +584,7 @@ input[type="range"] {
 .explore-menu #find-neuron svg {
   order: 1;
 }
-.explore-menu > button[aria-pressed="true"] {
+.workspace-menu-group > button[aria-pressed="true"] {
   color: var(--positive);
 }
 .zoom-menu {
@@ -602,11 +612,17 @@ input[type="range"] {
   padding: 8px;
   color: #ddd;
 }
-.menu-status {
+.explore-menu summary {
+  min-height: 44px;
   padding: 12px;
-  border-top: 1px solid var(--line);
-  margin-top: 8px;
-  font-size: 11px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: #ccccd2;
+  font-size: 13px;
+}
+.menu-status {
+  padding: 4px 12px 12px;
+  font-size: 12px;
   color: var(--muted);
   display: flex;
   flex-direction: column;
@@ -616,8 +632,8 @@ input[type="range"] {
   position: absolute;
   bottom: 12px;
   left: 16px;
-  font-size: 12px;
-  color: #88888e;
+  font-size: 13px;
+  color: #b7b7bf;
   pointer-events: none;
   opacity: 0;
   animation: hint 8s 1s both;
@@ -844,13 +860,35 @@ input[type="range"] {
   background: #b5b5c009;
   font-size: 14px;
 }
+.recipe-actions {
+  position: relative;
+  min-width: 0;
+  background: #141416;
+  border-radius: 0 0 20px 20px;
+}
+.recipe-actions .add-selected {
+  margin-block: 8px;
+  min-height: 44px;
+}
 .recipe-menu {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(100% - 8px);
+  left: 0;
+  right: 0;
+  max-height: min(340px, var(--recipe-menu-space, 340px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: auto;
   margin: 0 10px 10px;
   padding: 6px;
   border: 1px solid #b5b5c02b;
   border-radius: 10px;
   background: #191919fa;
+}
+.recipe-menu.opens-below {
+  top: calc(100% - 8px);
+  bottom: auto;
 }
 .recipe-menu > button {
   width: 100%;
@@ -1632,8 +1670,8 @@ dialog::backdrop {
 }
 .nc-label {
   margin-top: 8px;
-  color: #888;
-  font-size: 11px;
+  color: #b0b0b8;
+  font-size: 12px;
 }
 .nc-tokens {
   display: flex;
@@ -1663,8 +1701,8 @@ dialog::backdrop {
 }
 #neuron-card p {
   margin: 6px 0 0;
-  color: #999;
-  font-size: 11px;
+  color: #b0b0b8;
+  font-size: 12px;
 }
 #nc-contexts {
   margin: 3px 0 0;
@@ -1723,6 +1761,34 @@ dialog::backdrop {
   display: block;
   padding: 6px 12px;
 }
+.concept-disclosure {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #ccccd2;
+}
+.concept-disclosure:hover {
+  background: #ffffff0a;
+}
+.concept-disclosure svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(-90deg);
+}
+.concept-disclosure[aria-expanded="true"] svg {
+  transform: none;
+}
+.concept-summary {
+  margin: 0 0 4px 55px;
+  color: #b0b0b8;
+  font: 12px / 1.5 var(--mono);
+}
+.concept-editor {
+  padding-top: 4px;
+}
 .steering-row.concept-row .row-top {
   display: flex;
   align-items: center;
@@ -1777,8 +1843,8 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #96969c;
-  font: 11px var(--mono);
+  color: #b0b0b8;
+  font: 12px var(--mono);
 }
 .concept-bottom .row-mode {
   min-height: 44px;
@@ -1787,6 +1853,8 @@ dialog::backdrop {
 }
 .concept-readout {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: center;
 }
 .concept-lock {
@@ -1813,8 +1881,8 @@ dialog::backdrop {
 }
 #word-panel p {
   margin: 6px 0 0;
-  color: #999;
-  font-size: 11px;
+  color: #b0b0b8;
+  font-size: 12px;
 }
 #word-panel p:empty {
   display: none;
@@ -1866,7 +1934,12 @@ dialog::backdrop {
   font-size: 12px;
   white-space: nowrap;
 }
+.mobile-context {
+  grid-row: 2;
+  display: none;
+}
 .workspace {
+  grid-row: 3;
   --left-pane: 0px;
   --left-grip: 0px;
   --right-pane: 0px;
@@ -1927,6 +2000,8 @@ dialog::backdrop {
 }
 .inspector {
   grid-column: 5;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: visible;
   container-type: inline-size;
   container-name: steering;
 }
@@ -2023,6 +2098,7 @@ dialog::backdrop {
   cursor: row-resize;
 }
 .results-pane {
+  grid-row: 4;
   display: grid;
   grid-template-rows: 6px 44px auto;
   min-width: 0;
@@ -2238,9 +2314,36 @@ dialog::backdrop {
     align-self: stretch;
     margin-top: 12px;
   }
-  .explore-scroll,
-  .inspector-scroll {
+  .explore-scroll {
     overflow: visible;
+  }
+  .inspector {
+    max-height: var(--workspace-height, calc(100dvh - 240px));
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .mobile-context {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-inline: 12px;
+    color: #c2c2ca;
+    font: 12px var(--mono);
+  }
+  #mobile-selection-summary {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #back-to-graph {
+    flex-shrink: 0;
+    min-height: 44px;
+    color: #e3e3e9;
+    font:
+      13px system-ui,
+      sans-serif;
   }
   .navigation-hint {
     display: none;

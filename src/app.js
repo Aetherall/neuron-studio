@@ -148,7 +148,10 @@ function showSteering(open) {
   open && showExploreMenu(false);
   query("#expand-panel").setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("panel-open", open);
-  if (open && compactScreen.matches) query("#inspector").scrollIntoView({ block: "nearest" });
+  if (open && compactScreen.matches) {
+    query("#mobile-context").hidden = false;
+    query("#inspector").scrollIntoView({ block: "start" });
+  }
   open || showRecipeMenu(false);
 }
 function showExploration(open) {
@@ -161,7 +164,10 @@ function showExploration(open) {
   query("#explore-resize").hidden = !open;
   query("#explore-toggle").setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("explore-open", open);
-  if (open && compactScreen.matches) query("#explore-panel").scrollIntoView({ block: "nearest" });
+  if (open && compactScreen.matches) {
+    query("#mobile-context").hidden = false;
+    query("#explore-panel").scrollIntoView({ block: "start" });
+  }
 }
 function updateExploration() {
   if (wordOpen || neuronCardOpen || weightMode || activityMode) showExploration(true);
@@ -228,7 +234,16 @@ function updateSamples() {
   query("#samples-count").hidden = count === 0;
 }
 function showRecipeMenu(open) {
-  query("#recipe-menu").hidden = !open;
+  const menu = query("#recipe-menu");
+  if (open) {
+    const actions = query(".recipe-actions").getBoundingClientRect(),
+      bounds = query(".workspace").getBoundingClientRect(),
+      above = actions.top - bounds.top - 8,
+      below = bounds.bottom - actions.bottom - 8;
+    menu.classList.toggle("opens-below", below > above);
+    menu.style.setProperty("--recipe-menu-space", `${Math.max(44, above, below)}px`);
+  }
+  menu.hidden = !open;
   query("#recipe-menu-button").setAttribute("aria-expanded", String(open));
 }
 function updateWeights() {
@@ -953,16 +968,40 @@ function updateNeuronCard() {
       ? `Not active in ${niTokens} captured tokens yet.`
       : "Run a comparison with this card open to collect contexts. Prompt tokens and the first reply token aren't captured.";
 }
+const conceptViews = new Map(),
+  duplicateConceptViews = new WeakMap();
+let conceptViewId = 0;
+function conceptView(concept) {
+  const unique = state.concepts.filter((item) => item.word === concept.word).length === 1,
+    views = unique ? conceptViews : duplicateConceptViews,
+    key = unique ? concept.word : concept;
+  if (!views.has(key)) views.set(key, { id: `concept-editor-${++conceptViewId}`, expanded: false });
+  return views.get(key);
+}
 function renderConcepts() {
-  let root = query("#concept-rows");
+  const root = query("#concept-rows"),
+    active = root.contains(document.activeElement) ? document.activeElement : null,
+    activeRow = active?.closest("[data-index]"),
+    activeId = activeRow?.querySelector(".concept-editor").id,
+    activeIndex = Number(activeRow?.dataset.index),
+    activeSelector = active?.dataset.concept
+      ? `[data-concept="${active.dataset.concept}"]`
+      : active?.matches(".concept-eq")
+        ? ".concept-eq"
+        : active?.matches(".concept-amp-bar")
+          ? ".concept-amp-bar"
+          : null,
+    activeEqState = activeRow && eqState.get(activeRow.querySelector(".concept-eq"));
   root.replaceChildren();
   state.concepts.forEach((c, i) => {
     let row = document.createElement("article"),
-      label = `concept ${c.word}`;
+      label = `concept ${c.word}`,
+      view = conceptView(c);
     row.className = "steering-row concept-row";
     row.dataset.index = i;
     row.classList.toggle("off", !c.enabled);
-    row.innerHTML = `<div class="row-top"><i class="row-color" aria-hidden="true"></i><button class="row-coordinate" data-concept="search" title="Show neurons for this word"><span>≈</span> <b></b></button><button class="concept-lock" data-concept="lock" aria-pressed="${c.locked}" title="${c.locked ? "Locked: every layer moves together. Click to shape layers one by one" : "Unlocked: drag across the bars to draw a curve. Click to move all layers together"}">${c.locked ? "🔒" : "🔓"}</button><button class="row-switch" data-concept="toggle" role="switch" aria-checked="${c.enabled}"></button><button class="row-remove icon-button" data-concept="remove" title="Remove concept">${icon("close")}</button></div><div class="concept-eqwrap"><canvas class="concept-amp-bar" tabindex="0" role="slider" aria-valuemin="0.0001" aria-valuemax="1" title="Amplitude: scales the whole curve, 0.0001× to 1× on a log scale"></canvas><canvas class="concept-eq" tabindex="0" role="slider" aria-valuemin="-2" aria-valuemax="2"></canvas></div><div class="concept-bottom"><button class="row-mode" data-concept="unit" title="${c.unit === "measured" ? "1 = the measured word − control difference; click for residual-norm units" : "1 = one median residual norm along the concept; click for measured units"}">${c.unit === "measured" ? "× v" : "× ‖h‖"}</button><button class="row-mode" data-concept="mode" title="${c.cumulative ? "Shape: the curve is the target shift at each layer; only the change between layers is added" : "Add: each bar is added at its layer"}">${c.cumulative ? "shape" : "add"}</button><span class="concept-readout"></span><button class="row-mode" data-concept="reset" title="Set every layer to zero">zero</button></div>`;
+    row.innerHTML = `<div class="row-top"><i class="row-color" aria-hidden="true"></i><button class="concept-disclosure" data-concept="disclosure" aria-expanded="${view.expanded}" aria-controls="${view.id}">${icon("chevron")}</button><button class="row-coordinate" data-concept="search" title="Show neurons for this word"><span>≈</span> <b></b></button><button class="row-switch" data-concept="toggle" role="switch" aria-checked="${c.enabled}"></button><button class="row-remove icon-button" data-concept="remove" title="Remove concept">${icon("close")}</button></div><p class="concept-summary"></p><div class="concept-editor" id="${view.id}"${view.expanded ? "" : " hidden"}><div class="concept-eqwrap"><canvas class="concept-amp-bar" tabindex="0" role="slider" aria-valuemin="0.0001" aria-valuemax="1" title="Amplitude: scales the whole curve, 0.0001× to 1× on a log scale"></canvas><canvas class="concept-eq" tabindex="0" role="slider" aria-valuemin="-2" aria-valuemax="2"></canvas></div><div class="concept-bottom"><button class="concept-lock" data-concept="lock" aria-pressed="${c.locked}" title="${c.locked ? "Locked: every layer moves together. Click to shape layers one by one" : "Unlocked: drag across the bars to draw a curve. Click to move all layers together"}">${c.locked ? "🔒" : "🔓"}</button><button class="row-mode" data-concept="unit" title="${c.unit === "measured" ? "1 = the measured word − control difference; click for residual-norm units" : "1 = one median residual norm along the concept; click for measured units"}">${c.unit === "measured" ? "× v" : "× ‖h‖"}</button><button class="row-mode" data-concept="mode" title="${c.cumulative ? "Shape: the curve is the target shift at each layer; only the change between layers is added" : "Add: each bar is added at its layer"}">${c.cumulative ? "shape" : "add"}</button><span class="concept-readout"></span><button class="row-mode" data-concept="reset" title="Set every layer to zero">zero</button></div></div>`;
+    row.querySelector(".concept-disclosure").setAttribute("aria-label", `Edit ${label}`);
     row.querySelector("b").textContent = c.word;
     row.querySelector('[data-concept="search"]').setAttribute("aria-label", `Find neurons for ${c.word}`);
     row.querySelector(".row-switch").setAttribute("aria-label", `Enable ${label}`);
@@ -979,6 +1018,14 @@ function renderConcepts() {
     root.append(row);
     drawEq(row);
   });
+  if (activeSelector) {
+    const row = document.getElementById(activeId)?.closest("[data-index]"),
+      fallback = root.children[Math.min(activeIndex, root.children.length - 1)],
+      target = row?.querySelector(activeSelector) ?? fallback?.querySelector(".concept-disclosure");
+    if (row && activeEqState) eqState.set(row.querySelector(".concept-eq"), activeEqState);
+    (target ?? query("#recipe-menu-button")).focus({ preventScroll: true });
+    if (row) drawEq(row);
+  }
 }
 const eqState = new WeakMap(),
   EQ_MAX = 2;
@@ -986,7 +1033,11 @@ function drawEq(row) {
   let canvas = row.querySelector(".concept-eq"),
     c = state.concepts[Number(row.dataset.index)],
     width = canvas.clientWidth;
-  if (!c || !width) return;
+  if (!c) return;
+  const activeLayers = c.gains.filter((gain) => gain !== 0).length;
+  row.querySelector(".concept-summary").textContent =
+    `Amplitude ${ampText(c.amplitude)} · ${activeLayers} active ${activeLayers === 1 ? "layer" : "layers"}${c.enabled ? "" : " · disabled"}`;
+  if (row.querySelector(".concept-editor").hidden || !width) return;
   let st = eqState.get(canvas) ?? {
       focus: null,
     },
@@ -1088,6 +1139,8 @@ function eqSet(c, layer, value) {
 function addConcept(word, layer) {
   let found = state.concepts.find((c) => c.word === word);
   if (found) {
+    conceptView(found).expanded = true;
+    renderConcepts();
     showSteering(true);
     return;
   }
@@ -1107,6 +1160,7 @@ function addConcept(word, layer) {
         enabled: true,
       },
     ];
+    conceptView(state.concepts.at(-1)).expanded = true;
   });
   showSteering(true);
 }
@@ -1477,6 +1531,8 @@ function updateStrength() {
   slider.style.setProperty("--fill", `${((dose + 3) / 6) * 100}%`);
   query("#strength-value").value = dose.toFixed(2);
   query("#strength-value").disabled = slider.disabled;
+  query("#mobile-selection-summary").textContent =
+    `L${selection.layer} N${selection.neuron} · ${intervention?.mode === "mul" ? "×" : ""}${dose.toFixed(2)}${intervention && !intervention.enabled ? " · disabled" : ""}`;
 }
 function setStrength(dose) {
   if (!Number.isFinite(dose)) return;
@@ -1696,6 +1752,15 @@ query("#concept-rows").addEventListener("click", (e) => {
     c = state.concepts[i],
     action = button.dataset.concept;
   if (!c) return;
+  if (action === "disclosure") {
+    const view = conceptView(c),
+      row = button.closest("[data-index]");
+    view.expanded = !view.expanded;
+    button.setAttribute("aria-expanded", String(view.expanded));
+    row.querySelector(".concept-editor").hidden = !view.expanded;
+    if (view.expanded) drawEq(row);
+    return;
+  }
   if (action === "search") {
     if (!wordOpen || query("#explore-panel").hidden) query("#word-view").click();
     query("#word-input").value = c.word;
@@ -2028,7 +2093,7 @@ query("#expand-panel").onclick = () => {
 };
 query("#recipe-menu-button").onclick = () => showRecipeMenu(query("#recipe-menu").hidden);
 document.addEventListener("click", (e) => {
-  e.target.closest(".steering-panel") || showRecipeMenu(false);
+  e.target.closest(".steering-panel, .recipe-actions") || showRecipeMenu(false);
   e.target.closest("#samples-panel, #samples-button") || showSamples(false);
   e.target.closest("#explore-menu, #explore-menu-button") || showExploreMenu(false);
 });
@@ -2305,6 +2370,43 @@ window.addEventListener("pageshow", () => {
   scene?.resize();
 });
 bindWorkspaceResize();
+const workspace = query(".workspace"),
+  graphPane = query(".graph-pane"),
+  mobileContext = query("#mobile-context");
+let mobileContextFrame = null;
+function updateMobileContext() {
+  mobileContextFrame = null;
+  const top = workspace.getBoundingClientRect().top + workspace.clientTop,
+    controlsAbove = query(".selection-controls").getBoundingClientRect().bottom <= top,
+    graphMostlyAbove =
+      graphPane.getBoundingClientRect().bottom <= top + Math.min(120, workspace.clientHeight / 2);
+  const hidden = !compactScreen.matches || !controlsAbove || !graphMostlyAbove;
+  if (mobileContext.hidden !== hidden) mobileContext.hidden = hidden;
+}
+function scheduleMobileContext() {
+  mobileContextFrame ??= requestAnimationFrame(updateMobileContext);
+}
+workspace.addEventListener("scroll", scheduleMobileContext, { passive: true });
+compactScreen.addEventListener("change", scheduleMobileContext);
+new IntersectionObserver(scheduleMobileContext, { root: workspace, threshold: 0 }).observe(graphPane);
+const mobileContextResize = new ResizeObserver(scheduleMobileContext);
+mobileContextResize.observe(workspace);
+mobileContextResize.observe(graphPane);
+query("#back-to-graph").onclick = () => {
+  workspace.scrollTo({
+    top: Math.max(
+      0,
+      workspace.scrollTop +
+        graphPane.getBoundingClientRect().top -
+        workspace.getBoundingClientRect().top -
+        workspace.clientTop,
+    ),
+    behavior: "instant",
+  });
+  query("#coordinate-search").focus({ preventScroll: true });
+  updateMobileContext();
+};
+updateMobileContext();
 showSteering(!compactScreen.matches);
 selectNeuron(selection.layer, selection.neuron, {
   openPanel: false,
