@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["@aetherall/aexlint"],
+  "ignorePatterns": ["vendor/**", "dist/**", "node_modules/**", ".playwright-mcp/**"],
+  "env": {
+    "browser": true,
+    "es2024": true
+  },
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "no-unused-expressions": ["warn", { "allowShortCircuit": true, "allowTernary": true }],
+    "aexlint/max-expression-depth": ["warn", { "max": 3 }],
+    "aexlint/max-expression-complexity": ["warn", { "max": 4 }],
+    "aexlint/max-decision-depth": ["warn", { "max": 2 }],
+    "aexlint/max-held-context": ["warn", { "max": 3 }],
+    "aexlint/max-call-assembly": ["warn", { "maxWidth": 60, "maxReferences": 3 }],
+    "aexlint/no-else-if": "warn",
+    "aexlint/no-multiline-condition": "warn",
+    "aexlint/no-positional-separator": "warn",
+    "aexlint/prefer-domain-predicate": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["dev/**", "test/**"],
+      "env": { "node": true }
+    }
+  ]
+}

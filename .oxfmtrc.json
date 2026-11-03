@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 110,
+  "sortPackageJson": false,
+  "ignorePatterns": ["vendor/**", "dist/**", "node_modules/**", ".playwright-mcp/**", "package-lock.json"]
+}

@@ -1,16 +1,16 @@
 // Screenshot the UI without loading the model.
 // Usage: node dev/shot.mjs [state ...] [--size=1600x900] [--out=/tmp/neuron-shots] [--eval="js"]
 // A state is a name or names joined by "+", e.g. `map steering+word activity`.
-import { createServer } from "node:http";
-import { readFile, mkdir } from "node:fs/promises";
-import { extname, join, normalize } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
+import { chromium } from "playwright";
+import { createServer } from "vite";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const { chromium } = createRequire(import.meta.url)("playwright");
 const args = process.argv.slice(2);
-const option = (name, fallback) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+const option = (name, fallback) =>
+  args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
 const states = args.filter((a) => !a.startsWith("--"));
 const [width, height] = option("size", "1600x900").split("x").map(Number);
 const out = option("out", "/tmp/neuron-shots");
@@ -25,7 +25,9 @@ const fixture = {
   concepts: [
     {
       word: "ocean",
-      gains: Array.from({ length: 32 }, (_, l) => (l >= 4 && l <= 24 ? +Math.sin(((l - 4) / 20) * Math.PI).toFixed(2) : 0)),
+      gains: Array.from({ length: 32 }, (_, l) =>
+        l >= 4 && l <= 24 ? +Math.sin(((l - 4) / 20) * Math.PI).toFixed(2) : 0,
+      ),
       amplitude: 0.35,
       unit: "measured",
       locked: false,
@@ -64,24 +66,14 @@ const actions = {
   },
 };
 
-const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".png": "image/png" };
-const server = createServer(async (req, res) => {
-  let path = normalize(join(root, decodeURIComponent(new URL(req.url, "http://x").pathname)));
-  if (path.endsWith("/")) path = join(path, "index.html");
-  try {
-    const body = await readFile(path);
-    res.writeHead(200, { "content-type": types[extname(path)] ?? "application/octet-stream" }).end(body);
-  } catch {
-    res.writeHead(404).end();
-  }
-}).listen(0, "127.0.0.1");
-await new Promise((resolve) => server.once("listening", resolve));
-const url = `http://127.0.0.1:${server.address().port}/`;
-
-await mkdir(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: "/etc/profiles/per-user/aetherall/bin/chromium", args: ["--no-sandbox"] });
+const server = await createServer({ root, server: { host: "127.0.0.1", port: 0 } });
+let browser;
 const errors = [];
 try {
+  await server.listen();
+  const url = `http://127.0.0.1:${server.httpServer.address().port}/`;
+  await mkdir(out, { recursive: true });
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const state of states.length ? states : ["map"]) {
     const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
     page.on("pageerror", (e) => errors.push(`${state}: ${e.message}`));
@@ -89,7 +81,8 @@ try {
     await page.goto(url, { waitUntil: "load" });
     await page.waitForTimeout(300);
     for (const name of state.split("+")) {
-      if (!actions[name]) throw new Error(`unknown state "${name}"; known: ${Object.keys(actions).join(", ")}`);
+      if (!actions[name])
+        throw new Error(`unknown state "${name}"; known: ${Object.keys(actions).join(", ")}`);
       await page.evaluate(actions[name]);
       await page.waitForTimeout(150);
     }
@@ -101,7 +94,10 @@ try {
     await page.close();
   }
 } finally {
-  await browser.close();
-  server.close();
+  try {
+    await browser?.close();
+  } finally {
+    await server.close();
+  }
 }
-if (errors.length) console.log(`page errors:\n${errors.join("\n")}`);
+if (errors.length) throw new Error(`Page errors:\n${errors.join("\n")}`);
