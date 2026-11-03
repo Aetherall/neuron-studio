@@ -27,11 +27,13 @@ Vite serves the app at `http://127.0.0.1:5173`. The interface works without load
 
 ## Workspace
 
-The toolbar keeps layer navigation, inspection modes, model loading, and settings in reach. The canvas and inspector occupy separate regions: **Inspector** toggles selection details and steering, while **Search**, **Inspect**, and the activity modes open their controls in the same sidebar. Search methodology is available under **How these scores work**.
+The single header contains model loading, **Details**, **Steering**, and **Workspace options** (the three-dot menu). Samples, reset, settings, sound, and other workspace actions live in that menu. Layer navigation, neuron selection, and strength share compact controls beside the graph; the layer picker also has previous/next buttons.
+
+**Details** toggles the left pane, where Search, Inspect, and activity tools can be enabled together. **Steering** toggles the recipe on the right. Both panes can stay open together, alongside comparison results, and collapse or resize independently. Search methodology is available under **How these scores work**.
 
 **Compare responses** expands the bottom pane without replacing the graph or recipe. The prompt and run controls stay visible when results are collapsed; collapsing does not clear the output or stop generation. Drag the pane dividers to resize, or focus a divider and use arrow keys; Home/End select the size limits and double-click restores the default.
 
-On narrow screens the inspector replaces the graph rather than covering it. Close it or use **Inspector** to return to the graph. The selected-neuron label on the graph opens the inspector.
+On narrow screens, open side panes stack below the graph in a scrollable workspace rather than replacing it. **Details** and **Steering** still toggle independently; opening one does not close the other.
 
 ## Keep it small
 

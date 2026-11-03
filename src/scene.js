@@ -3,6 +3,7 @@ import { clamp, spring } from "./math.js";
 import { adjacentCell, interventionStyle, projectCell, pickCell } from "./geometry.js";
 
 const COMPACT_WIDTH = 900,
+  NARROW_CANVAS_WIDTH = 560,
   TAU = Math.PI * 2,
   DEFAULT_VIEW = {
     layer: 14,
@@ -191,7 +192,7 @@ class GraphScene {
       this.onDetail?.(false);
     } else {
       this.overviewAngles = { yaw: this.target.yaw, pitch: this.target.pitch };
-      this.target.zoom = this.width <= COMPACT_WIDTH ? 7 : 2.8;
+      this.target.zoom = this.width <= NARROW_CANVAS_WIDTH ? 7 : 2.8;
       this.target.yaw = 1.34;
       this.target.pitch = 0.08;
       this.centerOn(selection);
@@ -226,9 +227,9 @@ class GraphScene {
   }
 
   viewport(camera = this.camera) {
-    const compact = this.width <= COMPACT_WIDTH,
-      topInset = 54,
-      bottomInset = 40,
+    const compact = this.width <= NARROW_CANVAS_WIDTH,
+      topInset = 42,
+      bottomInset = 28,
       availableHeight = Math.max(40, this.height - topInset - bottomInset),
       layerRadius = compact ? 2 : 4,
       overviewCamera = { ...camera, zoom: 1, panX: 0, panY: 0, spread: 0 };
@@ -463,7 +464,7 @@ class GraphScene {
     context.beginPath();
     context.rect(0, viewport.top, this.width, Math.max(0, viewport.bottom - viewport.top));
     context.clip();
-    const layerRadius = this.weightLayers ? 32 : this.width <= COMPACT_WIDTH ? 2 : 4;
+    const layerRadius = this.weightLayers ? 32 : this.width <= NARROW_CANVAS_WIDTH ? 2 : 4;
     this.renderedLayers = [];
     for (let layer = 0; layer < 32; layer++) {
       if (
@@ -667,11 +668,11 @@ class GraphScene {
   }
 
   drawLoupe(hit) {
-    if (this.width <= COMPACT_WIDTH) return;
+    if (this.width <= NARROW_CANVAS_WIDTH || this.height < 220) return;
     const context = this.overlayContext,
       size = 148,
       left = clamp(hit.x + 30, 12, this.width - size - 12),
-      top = clamp(hit.y - 165, 115, this.height - 340);
+      top = clamp(hit.y - 165, 12, this.height - size - 42);
     context.fillStyle = "#111113f5";
     context.strokeStyle = "#ffffff32";
     context.lineWidth = 1;

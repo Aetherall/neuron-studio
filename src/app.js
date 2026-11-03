@@ -143,23 +143,49 @@ function showSteering(open) {
   query("#inspector-resize").hidden = !open;
   query("#inspector-toggle").setAttribute("aria-expanded", String(open));
   query("#steering-panel").hidden = !open;
-  scene?.setActive(!compactScreen.matches || !open);
   open && requestAnimationFrame(() => queryAll("#concept-rows [data-index]").forEach(drawEq));
   query("#expand-panel").hidden = false;
   open && showExploreMenu(false);
   query("#expand-panel").setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("panel-open", open);
+  if (open && compactScreen.matches) query("#inspector").scrollIntoView({ block: "nearest" });
   open || showRecipeMenu(false);
 }
+function showExploration(open) {
+  if (open && !wordOpen && !neuronCardOpen && !weightMode && !activityMode) {
+    wordOpen = true;
+    query("#word-panel").hidden = false;
+    query("#word-view").setAttribute("aria-pressed", "true");
+  }
+  query("#explore-panel").hidden = !open;
+  query("#explore-resize").hidden = !open;
+  query("#explore-toggle").setAttribute("aria-expanded", String(open));
+  document.body.classList.toggle("explore-open", open);
+  if (open && compactScreen.matches) query("#explore-panel").scrollIntoView({ block: "nearest" });
+}
+function updateExploration() {
+  if (wordOpen || neuronCardOpen || weightMode || activityMode) showExploration(true);
+}
 function showExploreMenu(open) {
-  query("#explore-menu").hidden = !open;
+  const menu = query("#explore-menu");
+  if (!open && menu.contains(document.activeElement)) query("#explore-menu-button").focus();
+  menu.hidden = !open;
   query("#explore-menu-button").setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("menu-open", open);
+  if (open) {
+    showSamples(false);
+    query("#explore-menu button:not(:disabled)").focus();
+  }
 }
 function showSamples(open) {
-  query("#samples-panel").hidden = !open;
+  const panel = query("#samples-panel");
+  if (!open && panel.contains(document.activeElement)) query("#explore-menu-button").focus();
+  panel.hidden = !open;
   query("#samples-button").setAttribute("aria-expanded", String(open));
-  open && showExploreMenu(false);
+  if (open) {
+    showExploreMenu(false);
+    query("#sample-list button")?.focus();
+  }
 }
 const sampleKeys = (e) => e.neurons.map(([o, c]) => `${o}:${c}`),
   isSampleActive = (e) =>
@@ -1233,7 +1259,7 @@ function setNeuronProjector(projector) {
   updateNeuronCard();
 }
 function setActivityMode(mode) {
-  activityMode = activityMode === mode && !query("#inspector").hidden ? null : mode;
+  activityMode = activityMode === mode && !query("#explore-panel").hidden ? null : mode;
   weightMode = false;
   ++weightEpoch;
   query("#weight-view").setAttribute("aria-pressed", "false");
@@ -1247,7 +1273,7 @@ function setActivityMode(mode) {
     activityMode === "impact"
       ? "Steered vs unsteered model on the same text. Residual heatmap: how much each layer's output changed, as a share of its norm, on one shared scale; orange points along your edit, blue against it, grey in new directions. Chart: what each layer's attention (teal) and MLP (amber) add along the edit, in units of the edit — up reinforces, down cancels. Neurons heatmap and dots: |steered − unsteered activation| × weight norm, dots ranked within each layer. First token unavailable."
       : "|Activation| × weight norm. Dots: rank within each layer — top 1% brightest, below the median dark. Heatmap: mean per layer and token, each row scaled to its own maximum. Local contribution, not causal impact. First token unavailable.";
-  activityMode && showSteering(true);
+  updateExploration();
   updateActivity();
   if (activityMode) query("#weight-info").scrollIntoView({ block: "nearest" });
 }
@@ -1277,7 +1303,10 @@ function selectNeuron(layer, neuron, { openPanel = false, playSound = true } = {
   state.neuron = neuron;
   query("#selected-layer").textContent = `L${layer}`;
   query("#selected-neuron").textContent = `N${neuron}`;
-  query("#map-selection").textContent = `L${layer} · N${neuron}`;
+  query("#coordinate-search").setAttribute(
+    "aria-label",
+    `Find a neuron. Selected: layer ${layer}, neuron ${neuron}`,
+  );
   query("#layer-select").value = layer;
   showRecipeMenu(false);
   if (openPanel) showSteering(true);
@@ -1494,7 +1523,7 @@ function updateSoundToggle() {
   button.setAttribute("aria-pressed", String(audio.enabled));
   button.setAttribute("aria-label", audio.enabled ? "Mute sound" : "Enable sound");
   button.title = audio.enabled ? "Sound on · click to mute" : "Sound off · click to enable";
-  button.innerHTML = icon(audio.enabled ? "sound" : "muted");
+  button.innerHTML = `<span>Sound ${audio.enabled ? "on" : "off"}</span>${icon(audio.enabled ? "sound" : "muted")}`;
 }
 query("#sound-toggle").onclick = () => {
   audio.toggle();
@@ -1645,13 +1674,16 @@ query("#activity-heatmap").addEventListener("keydown", (e) => {
 });
 new ResizeObserver(() => {
   if (activityMode) drawHeatmap();
+}).observe(query("#explore-panel"));
+new ResizeObserver(() => {
   queryAll("#concept-rows [data-index]").forEach(drawEq);
 }).observe(query("#inspector"));
 query("#word-view").onclick = (e) => {
-  wordOpen = !wordOpen || query("#inspector").hidden;
+  wordOpen = !wordOpen || query("#explore-panel").hidden;
   e.currentTarget.setAttribute("aria-pressed", String(wordOpen));
   query("#word-panel").hidden = !wordOpen;
-  wordOpen ? (showSteering(true), query("#word-input").focus()) : (wordJob?.abort(), (wordJob = null));
+  updateExploration();
+  wordOpen ? query("#word-input").focus() : (wordJob?.abort(), (wordJob = null));
 };
 renderConcepts();
 query("#word-add").onclick = () => {
@@ -1665,7 +1697,7 @@ query("#concept-rows").addEventListener("click", (e) => {
     action = button.dataset.concept;
   if (!c) return;
   if (action === "search") {
-    wordOpen || query("#word-view").click();
+    if (!wordOpen || query("#explore-panel").hidden) query("#word-view").click();
     query("#word-input").value = c.word;
     runWordSearch(c.word);
     return;
@@ -1876,10 +1908,10 @@ query("#word-form").onsubmit = (e) => {
   word && runWordSearch(word);
 };
 query("#neuron-card-view").onclick = (e) => {
-  neuronCardOpen = !neuronCardOpen || query("#inspector").hidden;
+  neuronCardOpen = !neuronCardOpen || query("#explore-panel").hidden;
   e.currentTarget.setAttribute("aria-pressed", String(neuronCardOpen));
   e.currentTarget.setAttribute("aria-label", neuronCardOpen ? "Hide neuron card" : "Show neuron card");
-  neuronCardOpen && showSteering(true);
+  updateExploration();
   updateNeuronCard();
   if (neuronCardOpen) query("#neuron-card").scrollIntoView({ block: "nearest" });
 };
@@ -1892,8 +1924,8 @@ query("#weight-view").onclick = () => {
   query("#impact-view").setAttribute("aria-pressed", "false");
   query("#weight-title").textContent = "Down-projection weights";
   query("#weight-legend").textContent = "Brightness: layer percentile. Index order, not similarity.";
-  weightMode = !weightMode || query("#inspector").hidden;
-  weightMode && showSteering(true);
+  weightMode = !weightMode || query("#explore-panel").hidden;
+  updateExploration();
   query("#weight-view").setAttribute("aria-pressed", String(weightMode));
   query("#weight-view").setAttribute(
     "aria-label",
@@ -1970,13 +2002,20 @@ export const studio = (window.neuronStudio = Object.freeze({
 query('[data-page="compare"]').onclick = () => showResults(true);
 query("#results-toggle").onclick = () => showResults(query("#comparison").hidden);
 query("#inspector-toggle").onclick = () => showSteering(query("#inspector").hidden);
-query("#map-selection").onclick = () => showSteering(true);
+query("#explore-toggle").onclick = () => showExploration(query("#explore-panel").hidden);
+query("#collapse-explore").onclick = () => {
+  showExploration(false);
+  query("#explore-toggle").focus();
+};
 query("#toolbar-settings").onclick = () => query("#settings").click();
 query("#run-settings").onclick = () => query("#settings").click();
 query("#home").onclick = (e) => {
   e.preventDefault();
   showResults(false);
-  if (compactScreen.matches) showSteering(false);
+  if (compactScreen.matches) {
+    showSteering(false);
+    showExploration(false);
+  }
   scene?.reset();
   audio.reset();
 };
@@ -1993,7 +2032,6 @@ document.addEventListener("click", (e) => {
   e.target.closest("#samples-panel, #samples-button") || showSamples(false);
   e.target.closest("#explore-menu, #explore-menu-button") || showExploreMenu(false);
 });
-compactScreen.addEventListener("change", () => showSteering(!compactScreen.matches));
 for (let e = 0; e < MODEL.layers; e++) {
   const o = document.createElement("option");
   o.value = e;
@@ -2004,7 +2042,10 @@ query("#layer-select").onchange = (e) => selectLayer(Number(e.target.value));
 query("#focus-layer").onclick = () => scene?.toggleIsolation();
 query("#reset-view").onclick = () => {
   showExploreMenu(false);
-  if (compactScreen.matches) showSteering(false);
+  if (compactScreen.matches) {
+    showSteering(false);
+    showExploration(false);
+  }
   scene?.reset();
   audio.reset();
 };
@@ -2025,6 +2066,8 @@ query("#clear-recipe").onclick = () => {
 query("#reset-recipe").onclick = () => {
   clearRecipe();
   showSamples(false);
+  showExploreMenu(false);
+  query("#explore-menu-button").focus();
 };
 query("#undo").onclick = () => {
   if (!history.available) return;
@@ -2155,6 +2198,20 @@ for (const e of SAMPLES) {
   query("#sample-list").append(o);
 }
 query("#samples-button").onclick = () => showSamples(query("#samples-panel").hidden);
+query("#close-samples").onclick = () => showSamples(false);
+for (const [selector, close, trigger] of [
+  ["#explore-menu", () => showExploreMenu(false), "#explore-menu-button"],
+  ["#samples-panel", () => showSamples(false), "#explore-menu-button"],
+  ["#layer-stack-control", () => showLayerPicker(false), "#layer-stack-button"],
+]) {
+  query(selector).addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+    query(trigger).focus();
+  });
+}
 query("#settings").onclick = () => {
   showRecipeMenu(false);
   query("#max-tokens").value = state.settings.maxNewTokens;
@@ -2188,9 +2245,6 @@ query("#prompt").addEventListener("keydown", (e) => {
     e.stopPropagation(),
     !e.repeat && !comparison.busy && query("#prompt-form").requestSubmit());
 });
-query("#prompt").onfocus = () => {
-  compactScreen.matches && showSteering(false);
-};
 query("#prompt-form").onsubmit = async (e) => {
   if ((e.preventDefault(), clearTimeout(liveTimer), comparison.busy)) {
     comparison.stop();
@@ -2229,6 +2283,7 @@ document.addEventListener("keydown", (e) => {
           showSamples(false),
           showExploreMenu(false),
           showSteering(false),
+          showExploration(false),
           showResults(false)));
 });
 function updateViewport() {
