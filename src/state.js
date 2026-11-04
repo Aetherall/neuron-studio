@@ -1,22 +1,15 @@
-const MODEL = Object.freeze({
-    id: "Qwen/Qwen3.5-4B",
-    quantization: "UD-Q4_K_XL",
-    layers: 32,
-    neurons: 9216,
-    grid: 96,
-    maxInterventions: 32,
-    maxDose: 3,
-  }),
-  DEFAULT_SETTINGS = Object.freeze({
+import { MODEL } from "./models.js";
+
+const DEFAULT_SETTINGS = Object.freeze({
     maxNewTokens: 256,
   }),
-  STORAGE_KEY = "neuron-studio-v1",
+  STORAGE_KEY = MODEL.storageKey,
   INTERVENTION = Object.freeze({
     site: "mlp.down_proj.input",
     normalization: "layer_residual_median_over_down_column_l2",
     applyTo: "all_tokens",
   }),
-  SAMPLES = Object.freeze([
+  SAMPLES_4B = Object.freeze([
     {
       name: "Evil",
       note: "Wants to hurt you",
@@ -122,6 +115,7 @@ const MODEL = Object.freeze({
     },
   ]);
 
+const SAMPLES = MODEL.key === "4b" ? SAMPLES_4B : Object.freeze([]);
 const copy = (value) => structuredClone(value);
 const isIntegerIn = (value, minimum, maximum) =>
   Number.isInteger(value) && value >= minimum && value <= maximum;
@@ -157,7 +151,9 @@ function validateNeurons(neurons) {
 function validateSettings(settings = {}) {
   const maxNewTokens = settings?.maxNewTokens;
   return {
-    maxNewTokens: isIntegerIn(maxNewTokens, 1, 8192) ? maxNewTokens : DEFAULT_SETTINGS.maxNewTokens,
+    maxNewTokens: isIntegerIn(maxNewTokens, 1, MODEL.contextLength)
+      ? maxNewTokens
+      : DEFAULT_SETTINGS.maxNewTokens,
   };
 }
 
@@ -239,7 +235,7 @@ function parseRecipe(json) {
     recipe.modelId !== MODEL.id ||
     Object.entries(INTERVENTION).some(([key, value]) => recipe.intervention?.[key] !== value)
   )
-    throw new Error("Choose a Neuron Studio v1 recipe for Qwen3.5-4B.");
+    throw new Error(`Choose a Neuron Studio v1 recipe for ${MODEL.label}.`);
   return {
     neurons: validateNeurons(recipe.intervention.neurons),
     concepts: validateConcepts(recipe.intervention.concepts),

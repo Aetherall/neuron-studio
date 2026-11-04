@@ -1,12 +1,23 @@
-import { neuronKey } from "./state.js";
+import { MODEL, neuronKey } from "./state.js";
 import { clamp, spring } from "./math.js";
-import { adjacentCell, interventionStyle, projectCell, pickCell } from "./geometry.js";
+import {
+  cellCoordinates,
+  adjacentCell,
+  interventionStyle,
+  CELL_SPACING,
+  projectCell,
+  pickCell,
+} from "./geometry.js";
 
 const COMPACT_WIDTH = 900,
   NARROW_CANVAS_WIDTH = 560,
   TAU = Math.PI * 2,
+  HALF_COLUMNS = (MODEL.grid - 1) / 2,
+  HALF_ROWS = (MODEL.rows - 1) / 2,
+  CORNER_CELLS = [0, MODEL.grid - 1, MODEL.neurons - 1, (MODEL.rows - 1) * MODEL.grid],
+  CENTER_CELL = Math.floor(MODEL.rows / 2) * MODEL.grid + Math.floor(MODEL.grid / 2),
   DEFAULT_VIEW = {
-    layer: 14,
+    layer: Math.min(14, MODEL.layers - 1),
     zoom: 1,
     panX: 0,
     panY: 0,
@@ -39,7 +50,10 @@ class GraphScene {
     Object.assign(this, options);
     this.context = this.canvas.getContext("2d");
     this.overlayContext = this.overlay.getContext("2d");
-    this.selection = { ...options.selection };
+    this.selection =
+      this.neuronAtCell(options.selection?.layer, options.selection?.neuron) === null
+        ? { layer: DEFAULT_VIEW.layer, neuron: 0 }
+        : { ...options.selection };
     this.camera = { ...DEFAULT_VIEW, layer: this.selection.layer };
     this.target = { ...this.camera };
     this.velocity = Object.fromEntries(Object.keys(DEFAULT_VIEW).map((property) => [property, 0]));
@@ -84,10 +98,13 @@ class GraphScene {
   }
 
   neuronAtCell(layer, cell) {
-    return cell;
+    return Number.isInteger(layer) && layer >= 0 && layer < MODEL.layers && cellCoordinates(cell)
+      ? cell
+      : null;
   }
 
   setSelection(selection, pulse = true) {
+    if (this.neuronAtCell(selection.layer, selection.neuron) === null) return;
     const layerChanged = this.selection.layer !== selection.layer;
     this.selection = { ...selection };
     this.target.layer = selection.layer;
@@ -104,20 +121,22 @@ class GraphScene {
   }
 
   centerOn(selection) {
-    const neuron = selection.neuron,
+    const coordinates = cellCoordinates(selection.neuron);
+    if (!coordinates) return;
+    const { row, column } = coordinates,
       viewport = this.viewport(this.target),
-      cellScale = (viewport.scale * this.target.zoom * 4.8) / 95,
+      cellScale = viewport.scale * this.target.zoom * CELL_SPACING,
       visibleHalfColumns = this.width / (2 * cellScale * Math.sin(this.target.yaw)),
       visibleHalfRows = (viewport.bottom - viewport.top) / (2 * cellScale * Math.cos(this.target.pitch)),
-      maxPanX = clamp(47.5 - visibleHalfColumns + 3, 0, 47.5),
-      maxPanY = clamp(47.5 - visibleHalfRows + 3, 0, 47.5);
-    this.target.panX = clamp((neuron % 96) - 47.5, -maxPanX, maxPanX);
-    this.target.panY = clamp(Math.floor(neuron / 96) - 47.5, -maxPanY, maxPanY);
+      maxPanX = clamp(HALF_COLUMNS - visibleHalfColumns + 3, 0, HALF_COLUMNS),
+      maxPanY = clamp(HALF_ROWS - visibleHalfRows + 3, 0, HALF_ROWS);
+    this.target.panX = clamp(column - HALF_COLUMNS, -maxPanX, maxPanX);
+    this.target.panY = clamp(row - HALF_ROWS, -maxPanY, maxPanY);
   }
 
   setNeurons(neurons) {
-    this.neurons = neurons;
-    this.recipe = new Map(neurons.map((neuron) => [neuronKey(neuron), neuron]));
+    this.neurons = neurons.filter(({ layer, neuron }) => this.neuronAtCell(layer, neuron) !== null);
+    this.recipe = new Map(this.neurons.map((neuron) => [neuronKey(neuron), neuron]));
     this.invalidate();
   }
 
@@ -236,7 +255,7 @@ class GraphScene {
     let halfWidth = 1,
       halfHeight = 1;
     for (let layerOffset = -layerRadius; layerOffset <= layerRadius; layerOffset++) {
-      for (const cornerCell of [0, 95, 9215, 9120]) {
+      for (const cornerCell of CORNER_CELLS) {
         const corner = projectCell(cornerCell, camera.layer + layerOffset, overviewCamera, {
           cx: 0,
           cy: 0,
@@ -331,13 +350,13 @@ class GraphScene {
             deltaY = event.clientY - previous.y;
           this.gesture.moved += Math.abs(deltaX) + Math.abs(deltaY);
           if (this.gesture.pan) {
-            const cellScale = (this.viewport().scale * this.target.zoom * 4.8) / 95;
+            const cellScale = this.viewport().scale * this.target.zoom * CELL_SPACING;
             this.target.panX = clamp(
               this.target.panX - deltaX / (cellScale * Math.sin(this.target.yaw)),
-              -48,
-              48,
+              -MODEL.grid / 2,
+              MODEL.grid / 2,
             );
-            this.target.panY = clamp(this.target.panY - deltaY / cellScale, -48, 48);
+            this.target.panY = clamp(this.target.panY - deltaY / cellScale, -MODEL.rows / 2, MODEL.rows / 2);
           } else {
             this.target.yaw = clamp(this.target.yaw + deltaX * 0.004, 0.3, 1.5);
             this.target.pitch = clamp(this.target.pitch + deltaY * 0.003, -0.55, 0.55);
@@ -416,6 +435,7 @@ class GraphScene {
           this.invalidate();
         } else {
           const cell = adjacentCell(this.selection.neuron, ...directions[event.key]);
+          if (cell === null) return;
           this.onSelect?.({
             layer: this.selection.layer,
             neuron: this.neuronAtCell(this.selection.layer, cell),
@@ -464,9 +484,9 @@ class GraphScene {
     context.beginPath();
     context.rect(0, viewport.top, this.width, Math.max(0, viewport.bottom - viewport.top));
     context.clip();
-    const layerRadius = this.weightLayers ? 32 : this.width <= NARROW_CANVAS_WIDTH ? 2 : 4;
+    const layerRadius = this.weightLayers ? MODEL.layers : this.width <= NARROW_CANVAS_WIDTH ? 2 : 4;
     this.renderedLayers = [];
-    for (let layer = 0; layer < 32; layer++) {
+    for (let layer = 0; layer < MODEL.layers; layer++) {
       if (
         Math.abs(layer - this.camera.layer) < layerRadius + 0.01 &&
         (!this.isolated || layer === this.selection.layer)
@@ -476,8 +496,8 @@ class GraphScene {
     }
     this.renderedLayers.sort(
       (left, right) =>
-        projectCell(4656, left, this.camera, viewport).depth -
-        projectCell(4656, right, this.camera, viewport).depth,
+        projectCell(CENTER_CELL, left, this.camera, viewport).depth -
+        projectCell(CENTER_CELL, right, this.camera, viewport).depth,
     );
     const layerLabels = [];
     for (const layer of this.renderedLayers) {
@@ -534,7 +554,7 @@ class GraphScene {
       focusIntensity = Math.exp(-layerDistance * 1.7),
       zoomOpacity = selected ? 1 : clamp(2.8 - this.camera.zoom, 0.06, 1),
       layerOpacity = Math.max(0.28, 1 - layerDistance / 7) * zoomOpacity,
-      corners = [0, 95, 9215, 9120].map((cell) => projectCell(cell, layer, this.camera, viewport));
+      corners = CORNER_CELLS.map((cell) => projectCell(cell, layer, this.camera, viewport));
     context.beginPath();
     corners.forEach((corner, index) => {
       if (index) context.lineTo(corner.x, corner.y);
@@ -550,13 +570,15 @@ class GraphScene {
     context.stroke();
     context.strokeStyle = `rgba(170,180,200,${(0.03 + focusIntensity * 0.035) * layerOpacity})`;
     context.lineWidth = 0.5;
-    for (let gridLine = 16; gridLine < 96; gridLine += 16) {
-      for (const [startCell, endCell] of [
-        [gridLine * 96, gridLine * 96 + 95],
-        [gridLine, 9120 + gridLine],
-      ]) {
+    for (let gridLine = 16; gridLine < Math.max(MODEL.grid, MODEL.rows); gridLine += 16) {
+      const segments = [];
+      if (gridLine < MODEL.rows)
+        segments.push([gridLine * MODEL.grid, Math.min((gridLine + 1) * MODEL.grid, MODEL.neurons) - 1]);
+      if (gridLine < MODEL.grid) segments.push([gridLine, (MODEL.rows - 1) * MODEL.grid + gridLine]);
+      for (const [startCell, endCell] of segments) {
         const start = projectCell(startCell, layer, this.camera, viewport),
           end = projectCell(endCell, layer, this.camera, viewport);
+        if (!start || !end) continue;
         context.beginPath();
         context.moveTo(start.x, start.y);
         context.lineTo(end.x, end.y);
@@ -565,10 +587,12 @@ class GraphScene {
     }
     const cellStep = selected ? 1 : 4;
     context.globalAlpha = (selected ? 0.58 : 0.32) * layerOpacity;
-    for (let row = 0; row < 96; row += cellStep) {
-      for (let column = 0; column < 96; column += cellStep) {
-        const point = projectCell(row * 96 + column, layer, this.camera, viewport);
+    for (let row = 0; row < MODEL.rows; row += cellStep) {
+      for (let column = 0; column < MODEL.grid; column += cellStep) {
+        const cell = row * MODEL.grid + column;
+        const point = projectCell(cell, layer, this.camera, viewport);
         if (
+          !point ||
           point.x < -8 ||
           point.x > this.width + 8 ||
           point.y < viewport.top - 8 ||
@@ -581,7 +605,7 @@ class GraphScene {
             (selected && this.weightLayer === layer ? this.weightRanks : null);
         if (this.weightMode && ranks) {
           context.globalAlpha =
-            (this.weightFloor + (1 - this.weightFloor) * ranks[row * 96 + column]) *
+            (this.weightFloor + (1 - this.weightFloor) * ranks[cell]) *
             (selected ? 1 : 0.3 + 0.7 * layerOpacity);
         }
         context.drawImage(
@@ -599,6 +623,7 @@ class GraphScene {
       for (const cell of topCells) {
         const point = projectCell(cell, layer, this.camera, viewport);
         if (
+          !point ||
           point.x < -8 ||
           point.x > this.width + 8 ||
           point.y < viewport.top - 8 ||
@@ -619,7 +644,7 @@ class GraphScene {
     }
     context.globalAlpha = 1;
     if (this.camera.zoom > 1.7) return null;
-    const labelX = projectCell(48, layer, this.camera, viewport).x,
+    const labelX = projectCell(Math.floor(MODEL.grid / 2), layer, this.camera, viewport).x,
       labelY = Math.min(corners[0].y, corners[1].y) - 27;
     return zoomOpacity < 0.5 ||
       labelX < 22 ||
@@ -637,6 +662,7 @@ class GraphScene {
         ? interventionStyle(null)
         : interventionStyle(this.recipe.get(neuronKey(neuron))),
       radius = selected ? 5.5 : 4;
+    if (!point) return;
     if (style.kind !== "neutral") {
       const glow = context.createRadialGradient(
         point.x,
@@ -680,26 +706,28 @@ class GraphScene {
     context.roundRect(left, top, size, size + 30, 14);
     context.fill();
     context.stroke();
-    const centerRow = Math.floor(hit.cell / 96),
-      centerColumn = hit.cell % 96;
+    const coordinates = cellCoordinates(hit.cell);
+    if (!coordinates) return;
+    const { row: centerRow, column: centerColumn } = coordinates;
     for (let rowOffset = -3; rowOffset <= 3; rowOffset++) {
       for (let columnOffset = -3; columnOffset <= 3; columnOffset++) {
         if (
           centerRow + rowOffset < 0 ||
-          centerRow + rowOffset > 95 ||
+          centerRow + rowOffset >= MODEL.rows ||
           centerColumn + columnOffset < 0 ||
-          centerColumn + columnOffset > 95
+          centerColumn + columnOffset >= MODEL.grid
         )
           continue;
         const neuron = this.neuronAtCell(
             hit.layer,
-            (centerRow + rowOffset) * 96 + centerColumn + columnOffset,
+            (centerRow + rowOffset) * MODEL.grid + centerColumn + columnOffset,
           ),
           style = this.weightMode
             ? interventionStyle(null)
             : interventionStyle(this.recipe.get(`${hit.layer}:${neuron}`)),
           x = left + 74 + columnOffset * 17,
           y = top + 74 + rowOffset * 17;
+        if (neuron === null) continue;
         if (
           this.weightMode &&
           (this.weightLayers?.get(hit.layer) ?? (this.weightLayer === hit.layer ? this.weightRanks : null))

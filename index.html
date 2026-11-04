@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
     <meta name="theme-color" content="#090909" />
-    <meta name="description" content="Explore and edit neuron interventions for Qwen3.5-4B." />
+    <meta name="description" content="Explore and edit neuron interventions for Qwen3.5 models." />
     <title>Neuron Studio</title>
     <link
       rel="icon"
@@ -131,7 +131,10 @@
                     ><svg aria-hidden="true"><use href="#chevron"></use></svg>
                   </button>
                   <div id="layer-picker" class="layer-picker glass" hidden="">
-                    <div class="layer-picker-heading">32 layers <span>Choose a layer</span></div>
+                    <div class="layer-picker-heading">
+                      <div><span id="layer-count">32</span> layers</div>
+                      <span>Choose a layer</span>
+                    </div>
                     <div class="layer-picker-navigation">
                       <button
                         id="layer-up"
@@ -553,6 +556,12 @@
         <div id="sample-list" class="sample-list" role="group" aria-label="Sample recipes"></div>
       </div>
       <div id="explore-menu" class="explore-menu glass" hidden="">
+        <section class="workspace-menu-group model-menu" aria-labelledby="model-menu-label">
+          <label id="model-menu-label" for="model-select">Model</label>
+          <select id="model-select" aria-describedby="model-switch-note"></select>
+          <p id="model-switch-note">Changing model reloads the workspace. Recipes are kept separately.</p>
+          <p id="model-menu-status"></p>
+        </section>
         <section class="workspace-menu-group" aria-labelledby="menu-workspace">
           <h2 id="menu-workspace" class="menu-heading">Workspace</h2>
           <button id="samples-button" aria-expanded="false" aria-controls="samples-panel">
@@ -647,10 +656,9 @@
           </label>
         </div>
         <p class="field-note">
-          Layers 0–31 · Neurons 0–9,215<br />Left to right, then top to bottom · 96 per row<br /><span
-            id="search-action"
-            >Enter jumps to the neuron.</span
-          >
+          <span id="coordinate-limits">Layers 0–31 · Neurons 0–9,215</span><br /><span id="grid-order"
+            >Left to right, then top to bottom · 96 per row</span
+          ><br /><span id="search-action">Enter jumps to the neuron.</span>
         </p>
       </form>
     </dialog>

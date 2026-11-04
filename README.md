@@ -12,7 +12,7 @@ thumbnail: https://cdn-uploads.huggingface.co/production/uploads/61b253b7ac5ecaa
 
 # Neuron Studio
 
-Explore and steer Qwen3.5-4B in your browser. Includes neuron and concept recipes, baseline/steered comparisons, activity heatmaps, weight inspection, and word search. Prompts and inference stay on your device.
+Explore and steer Qwen3.5-0.8B or Qwen3.5-4B in your browser. Includes neuron and concept recipes, baseline/steered comparisons, activity heatmaps, weight inspection, and word search. Prompts and inference stay on your device.
 
 ## Develop
 
@@ -23,7 +23,29 @@ npm ci
 npm run dev
 ```
 
-Vite serves the app at `http://127.0.0.1:5173`. The interface works without loading a model. **Load model** requires WebGPU (recent Chrome or Edge) and downloads the 2.91 GB checkpoint from Hugging Face, cached by the browser after the first load.
+Vite serves the app at `http://127.0.0.1:5173`. The interface works without loading a model. **Load model** requires WebGPU (a supported device with recent Chrome or Edge), on HTTPS or localhost. Checkpoints download from Hugging Face only when requested and are cached by the browser.
+
+Choose a model in **Workspace options → Model**:
+
+| Model                | Download | Layers × neurons | Context limit |
+| -------------------- | -------- | ---------------- | ------------- |
+| Qwen3.5-0.8B         | 559 MB   | 24 × 3,584       | 2,048 tokens  |
+| Qwen3.5-4B (default) | 2.91 GB  | 32 × 9,216       | 8,192 tokens  |
+
+Both use `UD-Q4_K_XL`. The smaller model uses a 64 × 56 neuron grid and a shorter context to reduce memory use; the download size is not its total GPU memory requirement. Device support and available memory still determine whether it can run. Model selection reloads the page without automatically loading weights. Recipes, selected neurons, prompts, and settings are saved separately per model; existing 4B storage remains unchanged. Recipes cannot be imported across models, and the bundled neuron samples apply only to 4B. Open `/?model=0.8b` to select the smaller model directly.
+
+### Android over HTTP, without HTTPS
+
+Android Chrome permits WebGPU on `http://localhost`, but not an HTTP LAN or Tailscale address. An ADB reverse tunnel lets the phone reach this development server through its own localhost without disabling browser security. Inference still runs on the phone.
+
+Start `npm run dev`. Connect an authorized phone over USB, or enable **Developer options → Wireless debugging**. For wireless debugging, pair once with `adb pair PHONE_IP:PAIRING_PORT` if necessary, then connect using the separate address/port on the main Wireless debugging screen:
+
+```sh
+adb connect PHONE_IP:CONNECT_PORT
+adb reverse tcp:5173 tcp:5173
+```
+
+For an authorized USB connection, only the `adb reverse` command is needed. With multiple devices, use `adb -s DEVICE` for the reverse command. Open **`http://localhost:5173/?model=0.8b`** in Chrome on the phone, then tap **Load model**. Keep ADB connected; reconnect and recreate the tunnel after a disconnect. Wireless debugging may change its port. Only pair trusted computers, and disable wireless debugging when finished. To remove just this tunnel, run `adb reverse --remove tcp:5173`.
 
 ## Workspace
 
@@ -44,12 +66,13 @@ Native JavaScript modules, HTML, and CSS; no UI framework, router, state library
 - `index.html`, `src/styles.css`: accessible page structure and responsive styling.
 - `src/app.js`, `src/ui.js`: interactions, state wiring, inspection views, and steering controls.
 - `src/workspace.js`: pointer and keyboard resizing for the docked panes.
-- `src/state.js`: recipe schema, validation, persistence, samples, and undo.
+- `src/models.js`: checkpoint profiles and URL-selected model dimensions.
+- `src/state.js`: model-specific recipe schema, validation, persistence, samples, and undo.
 - `src/scene.js`, `src/geometry.js`, `src/math.js`, `src/audio.js`: canvas rendering, navigation, and sound.
 - `src/model.js`, `src/comparison.js`: model loading, streaming, cancellation, and intervention calculations.
 - `vendor/qwen.js`: the existing bundled WebGPU inference engine, loaded only when requested. See [vendor notes](vendor/README.md).
 
-Local storage keys and v1 recipe files remain compatible with the original single-page app. `window.neuronStudio` remains available for browser inspection; application modules use explicit imports.
+The original 4B local storage key and v1 recipe files remain compatible with the single-page app; smaller-model state uses a separate key. `window.neuronStudio` remains available for browser inspection; application modules use explicit imports.
 
 ## Check
 

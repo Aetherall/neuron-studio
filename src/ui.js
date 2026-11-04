@@ -1,4 +1,4 @@
-import { formatDose, influence, neuronKey } from "./state.js";
+import { MODEL, formatDose, influence, neuronKey } from "./state.js";
 
 const $ = (selector, root = document) => root.querySelector(selector),
   $$ = (selector, root = document) => [...root.querySelectorAll(selector)],
@@ -165,16 +165,16 @@ function updateSummary(state, selection) {
 }
 
 const ABOUT = `
-  <p>A minimal workspace for Qwen3.5–4B neuron interventions, inspired by
+  <p>A minimal workspace for ${MODEL.label} neuron interventions, inspired by
     <a href="https://github.com/lyramakesmusic/neuron-explorer" target="_blank" rel="noopener noreferrer">Neuron Explorer by lyramakesmusic ↗</a>.</p>
-  <p>Each layer is a 96 × 96 grid in index order: N0–N95 on the first row, N96–N191 on the second, through N9215. Click a neuron, step with the arrows beside its label, or enter its exact index in search.</p>
+  <p>Each layer is a ${MODEL.grid} × ${MODEL.rows} grid in index order: N0–N${MODEL.grid - 1} on the first row, N${MODEL.grid}–N${MODEL.grid * 2 - 1} on the second, through N${MODEL.neurons - 1}. Click a neuron, step with the arrows beside its label, or enter its exact index in search.</p>
   <p>Click a layer to traverse. Drag to orbit, Shift-drag to pan, and scroll or pinch to zoom. The magnifier opens detail view. Amber is positive steering, violet is negative, and silver is neutral or disabled.</p>
   <p>The heatmap shows every layer (rows) for each generated token (columns). Click a cell, or focus it and use the arrow keys, to inspect that layer and token; its strongest neurons are listed below it. The 3D map keeps full activations for recent tokens within 64 MiB; the heatmap keeps up to 4,096 tokens. The first generated token is not captured.</p>
   <p><strong>A</strong> shows live activation magnitude; each dot’s brightness is its rank within its layer. <strong>Δ</strong> runs an unsteered copy of the model on the same text alongside generation and shows how much every neuron differs from it, so it includes the downstream effects of your steering. Δ makes generation about 2× slower. Neither measures causal impact on the text.</p>
   <p><strong>N</strong> opens a card for the selected neuron. <em>Pushes up/down</em> projects its output weights through the final norm and unembedding to show which next tokens it promotes or suppresses. <em>Fires on</em> lists the generated tokens where it was most active in unsteered runs captured while the card was open.</p>
   <p><strong>W</strong> switches to down-projection weight magnitudes. Brightness shows each neuron’s percentile within its layer, not its activity or importance for a prompt.</p>
-  <p><strong>Samples</strong> (top right) switch on recipes of one or two neurons that each give the model a one-track mind. <strong>Reset</strong> clears every steered neuron.</p>
-  <p><strong>Runs on your device.</strong> Qwen3.5-4B loads from the Hugging Face Hub (2.91 GB, cached after the first load) and runs on WebGPU in this tab. Your prompts never leave the page.</p>
+  <p><strong>Samples</strong> in Workspace options provide example recipes for the 4B model only. Neuron indices and recipes are specific to each model; changing models preserves their workspaces separately. <strong>Clear steering</strong> clears every steered neuron.</p>
+  <p><strong>Runs on your device.</strong> ${MODEL.label} loads from the Hugging Face Hub (${MODEL.download}, cached after the first load) and runs on WebGPU in this tab. Your prompts never leave the page. WebGPU requires HTTPS or a localhost address; a phone can use an ADB localhost tunnel without HTTPS.</p>
   <p><code>Enter</code> Send · <code>Shift Enter</code> New line<br>
     <code>⌘ / Ctrl K</code> Find a neuron<br><code>⌘ / Ctrl Z</code> Undo<br>
     <code>Page Up / Page Down</code> Change layer<br><code>Arrow keys</code> Select adjacent neuron (canvas focused)<br>

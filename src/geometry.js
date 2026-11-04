@@ -2,6 +2,7 @@ import { MODEL, influence } from "./state.js";
 import { clamp } from "./math.js";
 
 function cellCoordinates(neuron) {
+  if (!Number.isInteger(neuron) || neuron < 0 || neuron >= MODEL.neurons) return null;
   return {
     row: Math.floor(neuron / MODEL.grid),
     column: neuron % MODEL.grid,
@@ -9,8 +10,12 @@ function cellCoordinates(neuron) {
 }
 
 function adjacentCell(neuron, columnDelta, rowDelta) {
-  const { row, column } = cellCoordinates(neuron);
-  return clamp(row + rowDelta, 0, 95) * 96 + clamp(column + columnDelta, 0, 95);
+  const coordinates = cellCoordinates(neuron);
+  if (!coordinates || !Number.isInteger(columnDelta) || !Number.isInteger(rowDelta)) return null;
+  const { row, column } = coordinates;
+  const next =
+    clamp(row + rowDelta, 0, MODEL.rows - 1) * MODEL.grid + clamp(column + columnDelta, 0, MODEL.grid - 1);
+  return Math.min(next, MODEL.neurons - 1);
 }
 
 function interventionStyle(intervention) {
@@ -25,7 +30,7 @@ function interventionStyle(intervention) {
 }
 
 const SHEET = 4.8;
-const CELL_SPACING = SHEET / 95;
+const CELL_SPACING = SHEET / Math.max(MODEL.grid - 1, MODEL.rows - 1, 1);
 const CAMERA_DISTANCE = 18;
 
 function rotate(x, y, z, view) {
@@ -41,17 +46,20 @@ function rotate(x, y, z, view) {
 }
 
 function worldPosition(neuron, layer, view) {
-  const { row, column } = cellCoordinates(neuron);
+  const coordinates = cellCoordinates(neuron);
+  if (!coordinates || !Number.isFinite(layer)) return null;
+  const { row, column } = coordinates;
   return rotate(
     (layer - view.layer) * (1.15 + view.spread * 0.35),
-    (47.5 - row + view.panY) * CELL_SPACING,
-    (47.5 - column + view.panX) * CELL_SPACING,
+    ((MODEL.rows - 1) / 2 - row + view.panY) * CELL_SPACING,
+    ((MODEL.grid - 1) / 2 - column + view.panX) * CELL_SPACING,
     view,
   );
 }
 
 function projectCell(neuron, layer, view, viewport) {
   const position = worldPosition(neuron, layer, view);
+  if (!position) return null;
   const perspective = CAMERA_DISTANCE / Math.max(2, CAMERA_DISTANCE - position.depth);
   const scale = (viewport.scale ?? viewport.spacing / CELL_SPACING) * view.zoom;
   return {
@@ -64,7 +72,16 @@ function projectCell(neuron, layer, view, viewport) {
 }
 
 function pickCell(x, y, layer, view, viewport) {
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isInteger(layer) ||
+    layer < 0 ||
+    layer >= MODEL.layers
+  )
+    return null;
   const scale = (viewport.scale ?? viewport.spacing / CELL_SPACING) * view.zoom;
+  if (!Number.isFinite(scale) || scale <= 0) return null;
   const screenX = (x - viewport.cx) / scale;
   const screenY = -(y - viewport.cy) / scale;
   const origin = worldPosition(0, layer, view);
@@ -77,11 +94,20 @@ function pickCell(x, y, layer, view, viewport) {
   const offsetX = screenX - origin.x - (screenX * origin.depth) / CAMERA_DISTANCE;
   const offsetY = screenY - origin.y - (screenY * origin.depth) / CAMERA_DISTANCE;
   const determinant = columnX * rowY - rowX * columnY;
-  if (Math.abs(determinant) < 1e-9) return null;
+  if (!Number.isFinite(determinant) || Math.abs(determinant) < 1e-9) return null;
   const column = Math.round((offsetX * rowY - rowX * offsetY) / determinant);
   const row = Math.round((columnX * offsetY - offsetX * columnY) / determinant);
-  if (row < 0 || row > 95 || column < 0 || column > 95) return null;
-  return row * 96 + column || 0;
+  if (
+    !Number.isInteger(row) ||
+    !Number.isInteger(column) ||
+    row < 0 ||
+    row >= MODEL.rows ||
+    column < 0 ||
+    column >= MODEL.grid
+  )
+    return null;
+  const neuron = row * MODEL.grid + column || 0;
+  return cellCoordinates(neuron) ? neuron : null;
 }
 
-export { cellCoordinates, adjacentCell, interventionStyle, SHEET, projectCell, pickCell };
+export { cellCoordinates, adjacentCell, interventionStyle, SHEET, CELL_SPACING, projectCell, pickCell };

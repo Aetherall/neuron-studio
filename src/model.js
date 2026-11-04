@@ -1,8 +1,5 @@
-import { $ } from "./ui.js";
-
-const MODEL_REPO = "unsloth/Qwen3.5-4B-GGUF";
-const MODEL_FILE = "Qwen3.5-4B-UD-Q4_K_XL.gguf";
-const CONTEXT_LENGTH = 8192;
+import { $, createToast } from "./ui.js";
+import { MODEL, MODELS } from "./models.js";
 const activeNeurons = (neurons) =>
   neurons.filter(({ enabled, dose, mode }) => enabled && dose !== (mode === "mul" ? 1 : 0));
 
@@ -80,6 +77,21 @@ export function connectModel(studio) {
   const loadStatus = $("#load-status");
   const loadProgress = $("#load-progress");
   const modelState = $("#model-state");
+  const modelSelect = $("#model-select");
+  const toast = createToast($("#toast"));
+  for (const profile of MODELS) {
+    const option = document.createElement("option");
+    option.value = profile.key;
+    option.textContent = `${profile.label} · ${profile.download}`;
+    modelSelect.append(option);
+  }
+  modelSelect.value = MODEL.key;
+  modelSelect.addEventListener("change", () => {
+    if (modelSelect.value === MODEL.key) return;
+    const url = new URL(location.href);
+    url.searchParams.set("model", modelSelect.value);
+    location.assign(url);
+  });
   let model = null,
     session = null,
     loading = null,
@@ -96,6 +108,8 @@ export function connectModel(studio) {
     document.body.classList.toggle("model-ready", status === "ready");
     modelState.className = `model-state ${status}`;
     loadStatus.textContent = message;
+    $("#model-menu-status").textContent = message;
+    loadButton.title = `${MODEL.label} · ${MODEL.download}`;
     loadProgress.hidden = status !== "loading";
     loadProgress.style.setProperty("--fraction", String(fraction ?? 0));
     loadProgress.classList.toggle("indeterminate", fraction === null);
@@ -108,13 +122,17 @@ export function connectModel(studio) {
     const controller = (loading = new AbortController());
     showStatus("loading", "Preparing…");
     try {
+      if (!globalThis.isSecureContext)
+        throw new Error(
+          "WebGPU needs HTTPS or localhost. On your phone, use http://localhost:5173/?model=0.8b through the ADB tunnel, not the Tailscale address.",
+        );
       if (!navigator.gpu)
-        throw new Error("WebGPU is unavailable in this browser. Use a recent Chrome or Edge.");
+        throw new Error("WebGPU is unavailable on this device/browser. Try an updated Chrome or Edge.");
       const { Qwen3_5ForCausalLM } = await import("../vendor/qwen.js");
       controller.signal.throwIfAborted();
-      const loaded = await Qwen3_5ForCausalLM.from_pretrained(MODEL_REPO, {
-        file: MODEL_FILE,
-        maxLength: CONTEXT_LENGTH,
+      const loaded = await Qwen3_5ForCausalLM.from_pretrained(MODEL.repository, {
+        file: MODEL.file,
+        maxLength: MODEL.contextLength,
         signal: controller.signal,
         onProgress(progress) {
           const message = progressMessage(progress);
@@ -122,6 +140,16 @@ export function connectModel(studio) {
             showStatus("loading", message, progress.kind === "bytes" ? (progress.fraction ?? null) : null);
         },
       });
+      try {
+        controller.signal.throwIfAborted();
+        const norms = await loaded.down_proj_column_norms(0);
+        if (loaded.residual_norm_medians.length !== MODEL.layers || norms.length !== MODEL.neurons)
+          throw new Error("The checkpoint dimensions do not match the selected model.");
+        controller.signal.throwIfAborted();
+      } catch (error) {
+        await loaded.dispose();
+        throw error;
+      }
       model = loaded;
       session = loaded.create_session();
       loaded.lost.then((error) => {
@@ -151,13 +179,14 @@ export function connectModel(studio) {
           }),
       });
       const device = loaded.deviceInfo();
-      showStatus("ready", `Qwen3.5-4B · ready on ${device.description || device.vendor || "WebGPU"}`);
+      showStatus("ready", `${MODEL.label} · ready on ${device.description || device.vendor || "WebGPU"}`);
       preloadNorms();
     } catch (error) {
-      showStatus(
-        "idle",
-        controller.signal.aborted ? "Loading cancelled." : `Could not load the model: ${error.message}`,
-      );
+      const message = controller.signal.aborted
+        ? "Loading cancelled."
+        : `Could not load the model: ${error.message}`;
+      showStatus("idle", message);
+      toast(message);
     } finally {
       loading = null;
     }
@@ -306,5 +335,8 @@ export function connectModel(studio) {
   window.addEventListener("neuronstudio:comparisonrequest", () => {
     if (!loading) loadButton.classList.add("attention");
   });
-  showStatus("idle", "Qwen3.5-4B · UD-Q4_K_XL · 2.91 GB, cached after the first load");
+  showStatus(
+    "idle",
+    `${MODEL.label} · ${MODEL.quantization} · ${MODEL.download}, cached after the first load · ${MODEL.contextLength.toLocaleString("en-US")} token context`,
+  );
 }

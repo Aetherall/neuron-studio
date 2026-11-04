@@ -541,6 +541,25 @@ input[type="range"] {
   overscroll-behavior: contain;
   animation: menu-in 0.22s ease-out;
 }
+.model-menu {
+  padding: 10px 12px;
+}
+.model-menu label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.model-menu select {
+  width: 100%;
+  min-height: 44px;
+}
+.model-menu p {
+  margin: 8px 0 0;
+  color: #b0b0b8;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 .workspace-menu-group + .workspace-menu-group {
   margin-top: 6px;
   padding-top: 6px;
@@ -1360,7 +1379,7 @@ dialog::backdrop {
   font-size: 12px;
   color: #c7c7cc;
 }
-.layer-picker-heading span {
+.layer-picker-heading > span {
   color: #92929a;
 }
 .layer-picker-navigation {

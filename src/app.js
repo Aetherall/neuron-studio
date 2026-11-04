@@ -355,7 +355,7 @@ function activityNormRequest(layer) {
 }
 function residualFlow(steered, reference) {
   if (!steered || !reference || steered.length !== reference.length) return null;
-  let H = steered.length / 64,
+  let H = steered.length / (2 * MODEL.layers),
     dot = (a, b) => {
       let x = 0;
       for (let j = 0; j < H; j++) x += a[j] * b[j];
@@ -369,9 +369,9 @@ function residualFlow(steered, reference) {
     },
     mid = [],
     post = [],
-    refNorm = new Float32Array(32),
+    refNorm = new Float32Array(MODEL.layers),
     src = -1;
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < MODEL.layers; i++) {
     mid.push(delta(2 * i));
     post.push(delta(2 * i + 1));
     let n = 0,
@@ -379,23 +379,24 @@ function residualFlow(steered, reference) {
     for (let j = 0; j < H; j++) n += reference[o + j] ** 2;
     refNorm[i] = Math.sqrt(n);
   }
-  for (let i = 0; i < 32 && src < 0; i++) Math.sqrt(dot(post[i], post[i])) > 1e-5 * refNorm[i] && (src = i);
+  for (let i = 0; i < MODEL.layers && src < 0; i++)
+    Math.sqrt(dot(post[i], post[i])) > 1e-5 * refNorm[i] && (src = i);
   let flow = {
     src,
-    rel: new Float32Array(32),
-    size: new Float32Array(32),
-    cos: new Float32Array(32),
-    kept: new Float32Array(32),
-    attn: new Float32Array(32),
-    mlp: new Float32Array(32),
-    attnSize: new Float32Array(32),
-    mlpSize: new Float32Array(32),
+    rel: new Float32Array(MODEL.layers),
+    size: new Float32Array(MODEL.layers),
+    cos: new Float32Array(MODEL.layers),
+    kept: new Float32Array(MODEL.layers),
+    attn: new Float32Array(MODEL.layers),
+    mlp: new Float32Array(MODEL.layers),
+    attnSize: new Float32Array(MODEL.layers),
+    mlpSize: new Float32Array(MODEL.layers),
   };
   if (src < 0) return flow;
   let n0 = Math.sqrt(dot(post[src], post[src])),
     u = Float32Array.from(post[src], (x) => x / n0),
     zero = new Float32Array(H);
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < MODEL.layers; i++) {
     let p = post[i],
       m = mid[i],
       prev = i ? post[i - 1] : zero,
@@ -446,7 +447,7 @@ function drawFlow() {
     gap = 10,
     axisH = 12,
     botH = height - topH - gap - axisH,
-    cw = (width - labelW) / 32;
+    cw = (width - labelW) / MODEL.layers;
   canvas.width = Math.round(width * dpr);
   canvas.height = Math.round(height * dpr);
   let ctx = canvas.getContext("2d");
@@ -463,12 +464,12 @@ function drawFlow() {
   }
   let relMax = Math.max(1e-9, ...flow.rel),
     scale = 0.02;
-  for (let i = 0; i < 32; i++)
+  for (let i = 0; i < MODEL.layers; i++)
     i !== flow.src && (scale = Math.max(scale, Math.abs(flow.attn[i]), Math.abs(flow.mlp[i])));
   let y0 = topH + gap + botH / 2;
   ctx.fillStyle = "#ffffff0d";
   ctx.fillRect(labelW + selection.layer * cw, 0, cw, height - axisH);
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < MODEL.layers; i++) {
     let x = labelW + i * cw,
       h = (flow.rel[i] / relMax) * (topH - 2);
     ctx.fillStyle = `rgb(${flowColor(flow.cos[i])})`;
@@ -502,10 +503,12 @@ function drawFlow() {
   ctx.fillText("vs", labelW - 4, height - axisH - 8);
   ctx.textAlign = "center";
   ctx.textBaseline = "bottom";
-  for (const i of [0, 8, 16, 24, 31]) {
+  for (const i of Array.from({ length: 5 }, (_, index) =>
+    Math.min(MODEL.layers - 1, Math.floor((index * MODEL.layers) / 4)),
+  )) {
     ctx.fillStyle = i === selection.layer ? "#e8e8ea" : "#6f6f75";
-    ctx.textAlign = i === 31 ? "right" : "center";
-    ctx.fillText(`L${i}`, i === 31 ? width : labelW + (i + 0.5) * cw, height);
+    ctx.textAlign = i === MODEL.layers - 1 ? "right" : "center";
+    ctx.fillText(`L${i}`, i === MODEL.layers - 1 ? width : labelW + (i + 0.5) * cw, height);
   }
   ctx.textAlign = "center";
   ctx.fillStyle = "#fff";
@@ -514,11 +517,11 @@ function drawFlow() {
     labelW,
     cw,
   };
-  let last = 31,
+  let last = MODEL.layers - 1,
     kept = flow.kept[last],
     other = Math.sqrt(Math.max(0, flow.size[last] ** 2 - kept ** 2)),
     parts = [];
-  for (let i = flow.src + 1; i < 32; i++)
+  for (let i = flow.src + 1; i < MODEL.layers; i++)
     parts.push(
       {
         i,
@@ -534,13 +537,13 @@ function drawFlow() {
   let best = parts.reduce((m, p) => (p.v > (m?.v ?? 0) ? p : m), null),
     worst = parts.reduce((m, p) => (p.v < (m?.v ?? 0) ? p : m), null),
     f = (v) => v.toFixed(2);
-  summary.textContent = `Token ${activityData.id}: the edit enters at L${flow.src}. By L31 the residual differs by ${(flow.rel[last] * 100).toFixed(1)}% of its norm — ${f(kept)}× the edit along its own direction, ${f(other)}× in other directions.${best ? ` Most reinforcing: L${best.i} ${best.kind} (+${f(best.v)}).` : ""}${worst ? ` Most cancelling: L${worst.i} ${worst.kind} (${f(worst.v)}).` : ""}`;
+  summary.textContent = `Token ${activityData.id}: the edit enters at L${flow.src}. By L${last} the residual differs by ${(flow.rel[last] * 100).toFixed(1)}% of its norm — ${f(kept)}× the edit along its own direction, ${f(other)}× in other directions.${best ? ` Most reinforcing: L${best.i} ${best.kind} (+${f(best.v)}).` : ""}${worst ? ` Most cancelling: L${worst.i} ${worst.kind} (${f(worst.v)}).` : ""}`;
 }
 function flowLayer(event) {
   let l = flowLayout;
   if (!l) return null;
   let col = Math.floor((event.clientX - query("#flow-chart").getBoundingClientRect().left - l.labelW) / l.cw);
-  return col >= 0 && col < 32 ? col : null;
+  return col >= 0 && col < MODEL.layers ? col : null;
 }
 function pushTop(list, neuron, score) {
   if (list.length === 6 && score <= list[5].score) return;
@@ -558,7 +561,7 @@ function pushTop(list, neuron, score) {
 }
 function summarizeFrame(frame) {
   if (!frame.layers) return;
-  for (let i = 0; i < 32; i++) {
+  for (let i = 0; i < MODEL.layers; i++) {
     if (!Number.isNaN(frame.cells.activity[i])) continue;
     let norms = activityNorms.get(i)?.values,
       data = frame.layers[i];
@@ -622,7 +625,7 @@ function drawHeatmap() {
     labelW = 26,
     top = 4,
     ch = 6,
-    height = top * 2 + 32 * ch,
+    height = top * 2 + MODEL.layers * ch,
     n = activityFrames.length,
     cw = n ? Math.max(4, Math.min(20, Math.floor((width - labelW) / n))) : 20,
     cols = Math.max(1, Math.floor((width - labelW) / cw)),
@@ -639,11 +642,11 @@ function drawHeatmap() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
   let mode = heatmapMode(),
-    rowMax = new Float32Array(32),
+    rowMax = new Float32Array(MODEL.layers),
     globalMax = 0;
   for (const frame of activityFrames) {
     let cells = frame.cells[mode];
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < MODEL.layers; i++) {
       let v = cells[i];
       v > rowMax[i] && (rowMax[i] = v);
       v > globalMax && (globalMax = v);
@@ -665,9 +668,9 @@ function drawHeatmap() {
             [235, 245, 255],
           ];
   if (visible.length) {
-    let image = new ImageData(visible.length, 32);
+    let image = new ImageData(visible.length, MODEL.layers);
     visible.forEach((frame, x) => {
-      for (let i = 0; i < 32; i++) {
+      for (let i = 0; i < MODEL.layers; i++) {
         let v = frame.cells[mode][i],
           o = (i * visible.length + x) * 4,
           color = [34, 34, 40];
@@ -690,10 +693,10 @@ function drawHeatmap() {
     });
     let buffer = (heatmapBuffer ??= document.createElement("canvas"));
     buffer.width = visible.length;
-    buffer.height = 32;
+    buffer.height = MODEL.layers;
     buffer.getContext("2d").putImageData(image, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(buffer, labelW, top, visible.length * cw, 32 * ch);
+    ctx.drawImage(buffer, labelW, top, visible.length * cw, MODEL.layers * ch);
     ctx.strokeStyle = "#ffffff80";
     ctx.lineWidth = 1;
     ctx.strokeRect(labelW + 0.5, top + selection.layer * ch + 0.5, visible.length * cw - 1, ch - 1);
@@ -701,12 +704,14 @@ function drawHeatmap() {
     column >= 0 &&
       column < visible.length &&
       ((ctx.strokeStyle = "#fff"),
-      ctx.strokeRect(labelW + column * cw + 0.5, top + 0.5, cw - 1, 32 * ch - 1));
+      ctx.strokeRect(labelW + column * cw + 0.5, top + 0.5, cw - 1, MODEL.layers * ch - 1));
   }
   ctx.font = "9px monospace";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  for (const i of [0, 8, 16, 24, 31])
+  for (const i of Array.from({ length: 5 }, (_, index) =>
+    Math.min(MODEL.layers - 1, Math.floor((index * MODEL.layers) / 4)),
+  ))
     Math.abs(i - selection.layer) > 2 &&
       ((ctx.fillStyle = "#6f6f75"), ctx.fillText(`L${i}`, labelW - 4, top + i * ch + ch / 2));
   ctx.fillStyle = "#e8e8ea";
@@ -730,7 +735,7 @@ function heatmapCell(event) {
   let rect = query("#activity-heatmap").getBoundingClientRect(),
     col = Math.floor((event.clientX - rect.left - l.labelW) / l.cw),
     row = Math.floor((event.clientY - rect.top - l.top) / l.ch);
-  return col < 0 || col >= l.count || row < 0 || row > 31
+  return col < 0 || col >= l.count || row < 0 || row >= MODEL.layers
     ? null
     : {
         frame: activityFrames[heatmapOffset + col],
@@ -739,7 +744,7 @@ function heatmapCell(event) {
 }
 function selectActivityCell(frame, layer) {
   frame && ((activityFollow = false), (activityData = frame), (heatmapPinned = false));
-  layer !== selection.layer && layer >= 0 && layer < 32 ? selectLayer(layer) : updateActivity();
+  layer !== selection.layer && layer >= 0 && layer < MODEL.layers ? selectLayer(layer) : updateActivity();
 }
 function updateActivity() {
   refreshActivityPicker();
@@ -760,14 +765,14 @@ function updateActivity() {
     layer,
     ...Array.from(
       {
-        length: 32,
+        length: MODEL.layers,
       },
       (_, j) => j,
     ),
   ])
     activityNormRequest(i);
   let count = [...activityNorms.values()].filter((entry) => entry.values).length,
-    loading = count < 32 ? ` · weights ${count}/32` : "";
+    loading = count < MODEL.layers ? ` · weights ${count}/${MODEL.layers}` : "";
   if (!activityData) {
     scene?.setWeightLayers(true, null);
     renderActivityTop(null);
@@ -780,7 +785,7 @@ function updateActivity() {
     tops = new Map(),
     selected = null;
   if (frame.layers)
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < MODEL.layers; i++) {
       let norms = activityNorms.get(i)?.values,
         data = frame.layers[i];
       if (!norms || !data) continue;
@@ -944,7 +949,7 @@ function updateNeuronCard() {
   let list = query("#nc-contexts"),
     items = [];
   if (niScores) {
-    let width = niScores.length / 5 / 32,
+    let width = niScores.length / 5 / MODEL.layers,
       base = (layer * width + neuron) * 5;
     for (let k = 0; k < 5; k++) {
       let c = niContexts[base + k];
@@ -1146,7 +1151,7 @@ function addConcept(word, layer) {
   }
   if (state.concepts.length >= 8) return toast("A recipe supports up to 8 concepts.");
   let gains = Array(MODEL.layers).fill(0);
-  gains[layer ?? 16] = 1;
+  gains[layer ?? Math.floor(MODEL.layers / 2)] = 1;
   editRecipe(() => {
     state.concepts = [
       ...state.concepts,
@@ -1375,7 +1380,7 @@ function selectNeuron(layer, neuron, { openPanel = false, playSound = true } = {
   query("#neuron-previous").disabled = neuron === 0;
   query("#neuron-next").disabled = neuron === MODEL.neurons - 1;
   query("#selection-meta").textContent =
-    `Row ${Math.floor(neuron / 96)}, column ${neuron % 96} · index order`;
+    `Row ${Math.floor(neuron / MODEL.grid)}, column ${neuron % MODEL.grid} · index order`;
   saveState(state);
 }
 function showNeuronTooltip(point) {
@@ -1416,6 +1421,7 @@ const spatialLabels = Array.from(
   },
 );
 try {
+  query("#data-status").textContent = `Index order · ${MODEL.grid} × ${MODEL.rows}`;
   scene = new GraphScene({
     canvas: query("#scene"),
     overlay: query("#overlay"),
@@ -1487,12 +1493,19 @@ function showLayerPicker(open, pinned = false) {
     c && (query("#layer-list").scrollTop = Math.max(0, c.offsetTop - 150));
   }
 }
+query("#layer-count").textContent = MODEL.layers;
+query("#jump-layer").max = MODEL.layers - 1;
+query("#jump-neuron").max = MODEL.neurons - 1;
+query("#coordinate-limits").textContent =
+  `Layers 0–${MODEL.layers - 1} · Neurons 0–${(MODEL.neurons - 1).toLocaleString("en-US")}`;
+query("#grid-order").textContent = `Left to right, then top to bottom · ${MODEL.grid} per row`;
+query("#max-tokens").max = MODEL.contextLength;
 for (let e = 0; e < MODEL.layers; e++) {
   const o = document.createElement("button");
   o.type = "button";
   o.dataset.layer = e;
   o.setAttribute("aria-label", `Focus layer ${e}`);
-  o.innerHTML = `<span class="layer-slab" aria-hidden="true"></span><span>Layer ${e}</span><small>9,216</small>`;
+  o.innerHTML = `<span class="layer-slab" aria-hidden="true"></span><span>Layer ${e}</span><small>${MODEL.neurons.toLocaleString("en-US")}</small>`;
   o.onclick = () => {
     selectLayer(e);
     showLayerPicker(false);
@@ -2031,9 +2044,10 @@ export const studio = (window.neuronStudio = Object.freeze({
         text,
         bytes,
         cells: {
-          activity: new Float32Array(32).fill(NaN),
-          impact: new Float32Array(32).fill(NaN),
-          residual: flow && flow.src >= 0 ? Float32Array.from(flow.rel) : new Float32Array(32).fill(NaN),
+          activity: new Float32Array(MODEL.layers).fill(NaN),
+          impact: new Float32Array(MODEL.layers).fill(NaN),
+          residual:
+            flow && flow.src >= 0 ? Float32Array.from(flow.rel) : new Float32Array(MODEL.layers).fill(NaN),
         },
         flow,
         top: {
@@ -2262,6 +2276,8 @@ for (const e of SAMPLES) {
   o.onclick = () => toggleSample(e);
   query("#sample-list").append(o);
 }
+query("#samples-button").disabled = SAMPLES.length === 0;
+if (!SAMPLES.length) query("#samples-button").title = `No sample recipes are available for ${MODEL.label}.`;
 query("#samples-button").onclick = () => showSamples(query("#samples-panel").hidden);
 query("#close-samples").onclick = () => showSamples(false);
 for (const [selector, close, trigger] of [

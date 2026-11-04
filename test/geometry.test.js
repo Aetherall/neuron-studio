@@ -6,6 +6,7 @@ import {
   adjacentCell,
   interventionStyle,
   SHEET,
+  CELL_SPACING,
   projectCell,
   pickCell,
 } from "../src/geometry.js";
@@ -18,15 +19,28 @@ const closeTo = (actual, expected) =>
 
 test("grid coordinates and adjacency clamp each axis without wrapping", () => {
   assert.deepEqual(cellCoordinates(0), { row: 0, column: 0 });
-  assert.deepEqual(cellCoordinates(95), { row: 0, column: 95 });
-  assert.deepEqual(cellCoordinates(96), { row: 1, column: 0 });
-  assert.deepEqual(cellCoordinates(9215), { row: 95, column: 95 });
+  assert.deepEqual(cellCoordinates(MODEL.grid - 1), { row: 0, column: MODEL.grid - 1 });
+  assert.deepEqual(cellCoordinates(MODEL.grid), { row: 1, column: 0 });
+  assert.deepEqual(cellCoordinates(MODEL.neurons - 1), {
+    row: MODEL.rows - 1,
+    column: MODEL.grid - 1,
+  });
   assert.equal(adjacentCell(0, -1, -1), 0);
-  assert.equal(adjacentCell(95, 1, 0), 95);
-  assert.equal(adjacentCell(96, -1, 0), 96);
-  assert.equal(adjacentCell(9215, 1, 1), 9215);
-  assert.equal(adjacentCell(100, 2, 3), 390);
-  assert.equal(adjacentCell(100, 1000, -1000), 95);
+  assert.equal(adjacentCell(MODEL.grid - 1, 1, 0), MODEL.grid - 1);
+  assert.equal(adjacentCell(MODEL.grid, -1, 0), MODEL.grid);
+  assert.equal(adjacentCell(MODEL.neurons - 1, 1, 1), MODEL.neurons - 1);
+  assert.equal(adjacentCell(100, 2, 3), 102 + 3 * MODEL.grid);
+  assert.equal(adjacentCell(100, 1000, -1000), MODEL.grid - 1);
+});
+
+test("invalid neurons cannot produce coordinates, neighbors, or projections", () => {
+  for (const neuron of [-1, MODEL.neurons, MODEL.grid * MODEL.rows, 1.5, NaN, Infinity, "0", null]) {
+    assert.equal(cellCoordinates(neuron), null);
+    assert.equal(adjacentCell(neuron, 1, 0), null);
+    assert.equal(projectCell(neuron, view.layer, view, viewport), null);
+  }
+  assert.equal(adjacentCell(0, 0.5, 0), null);
+  assert.equal(adjacentCell(0, 0, NaN), null);
 });
 
 test("intervention styles use signed influence and suppress disabled entries", () => {
@@ -51,15 +65,21 @@ test("intervention styles use signed influence and suppress disabled entries", (
 test("front-facing projection has the expected sheet size and viewport scaling", () => {
   const front = { ...view, yaw: Math.PI / 2, pitch: 0 };
   const first = projectCell(0, 14, front, viewport);
-  const last = projectCell(9215, 14, front, viewport);
-  closeTo(first.x, viewport.cx - (SHEET * viewport.scale) / 2);
-  closeTo(first.y, viewport.cy - (SHEET * viewport.scale) / 2);
-  closeTo(last.x, viewport.cx + (SHEET * viewport.scale) / 2);
-  closeTo(last.y, viewport.cy + (SHEET * viewport.scale) / 2);
+  const last = projectCell(MODEL.neurons - 1, 14, front, viewport);
+  const halfWidth = ((MODEL.grid - 1) * CELL_SPACING * viewport.scale) / 2;
+  const halfHeight = ((MODEL.rows - 1) * CELL_SPACING * viewport.scale) / 2;
+  closeTo(Math.max(halfWidth, halfHeight), (SHEET * viewport.scale) / 2);
+  closeTo(first.x, viewport.cx - halfWidth);
+  closeTo(first.y, viewport.cy - halfHeight);
+  closeTo(last.x, viewport.cx + halfWidth);
+  closeTo(last.y, viewport.cy + halfHeight);
+  const right = projectCell(1, 14, front, viewport);
+  const below = projectCell(MODEL.grid, 14, front, viewport);
+  closeTo(right.x - first.x, below.y - first.y);
   closeTo(first.perspective, 1);
-  closeTo(first.spacing, (SHEET / 95) * viewport.scale);
+  closeTo(first.spacing, CELL_SPACING * viewport.scale);
   closeTo(first.depth, 0);
-  const spacingViewport = { cx: 400, cy: 300, spacing: (SHEET / 95) * 80 };
+  const spacingViewport = { cx: 400, cy: 300, spacing: CELL_SPACING * 80 };
   assert.deepEqual(projectCell(1234, 14, front, spacingViewport), projectCell(1234, 14, front, viewport));
   const zoomed = projectCell(0, 14, { ...front, zoom: 2 }, viewport);
   closeTo(zoomed.x - viewport.cx, 2 * (first.x - viewport.cx));
@@ -81,8 +101,9 @@ test("picking inverts projection across the grid, rotations, layers, pan, and zo
     }
   }
   const spacingViewport = { cx: 200, cy: 150, spacing: 4 };
-  const projected = projectCell(4321, 14, view, spacingViewport);
-  assert.equal(pickCell(projected.x, projected.y, 14, view, spacingViewport), 4321);
+  const neuron = Math.floor(MODEL.neurons / 2);
+  const projected = projectCell(neuron, 14, view, spacingViewport);
+  assert.equal(pickCell(projected.x, projected.y, 14, view, spacingViewport), neuron);
 });
 
 test("picking rejects off-sheet and degenerate projections", () => {
@@ -92,10 +113,36 @@ test("picking rejects off-sheet and degenerate projections", () => {
   assert.equal(pickCell(400, 300, 14, { ...view, yaw: 0, pitch: 0 }, viewport), null);
   const first = projectCell(0, 14, front, viewport);
   assert.equal(pickCell(first.x, first.y, 14, front, viewport), 0);
+  const last = projectCell(MODEL.neurons - 1, 14, front, viewport);
+  assert.equal(pickCell(first.x - first.spacing, first.y, 14, front, viewport), null);
+  assert.equal(pickCell(first.x, first.y - first.spacing, 14, front, viewport), null);
+  assert.equal(pickCell(last.x + last.spacing, last.y, 14, front, viewport), null);
+  assert.equal(pickCell(last.x, last.y + last.spacing, 14, front, viewport), null);
+});
+
+test("picking rejects invalid layers, pointer coordinates, and viewports", () => {
+  for (const layer of [-1, MODEL.layers, 1.5, NaN, Infinity]) {
+    assert.equal(pickCell(400, 300, layer, view, viewport), null);
+  }
+  for (const coordinate of [NaN, Infinity, -Infinity]) {
+    assert.equal(pickCell(coordinate, 300, view.layer, view, viewport), null);
+    assert.equal(pickCell(400, coordinate, view.layer, view, viewport), null);
+  }
+  for (const scale of [0, -1, NaN, Infinity]) {
+    assert.equal(pickCell(400, 300, view.layer, view, { ...viewport, scale }), null);
+  }
+  assert.equal(pickCell(400, 300, view.layer, { ...view, zoom: 0 }, viewport), null);
+  assert.equal(pickCell(400, 300, view.layer, { ...view, yaw: NaN }, viewport), null);
+  assert.equal(pickCell(400, 300, view.layer, view, { ...viewport, cx: NaN }), null);
 });
 
 test("projection caps perspective at the camera's near plane", () => {
-  const projected = projectCell(0, 31, { ...view, layer: 0, yaw: Math.PI / 2, pitch: 0 }, viewport);
+  const projected = projectCell(
+    0,
+    MODEL.layers - 1,
+    { ...view, layer: 0, yaw: Math.PI / 2, pitch: 0 },
+    viewport,
+  );
   assert.ok(projected.depth > 18);
   assert.equal(projected.perspective, 9);
   assert.ok(Number.isFinite(projected.x));
