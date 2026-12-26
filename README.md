@@ -14,6 +14,43 @@ thumbnail: https://cdn-uploads.huggingface.co/production/uploads/61b253b7ac5ecaa
 
 Explore and steer Qwen3.5-0.8B or Qwen3.5-4B in your browser. Includes neuron and concept recipes, baseline/steered comparisons, activity heatmaps, weight inspection, and word search. Prompts and inference stay on your device.
 
+## Source
+
+This is a modified version of [**Neuron Studio** by webml-community](https://huggingface.co/spaces/webml-community/neuron-studio), created by Joshua ([Xenova](https://huggingface.co/Xenova)). It starts from commit [`8df5654`](https://huggingface.co/spaces/webml-community/neuron-studio/commit/8df565467a8238a2fb468b75897bfc094a6dad1f), which is the first commit of this repository's history. The original was itself inspired by [Neuron Explorer](https://github.com/lyramakesmusic/neuron-explorer) by lyramakesmusic.
+
+The original provides the 3D neuron map, the WebGPU inference engine, per-neuron steering (add or multiply), sample recipes, recipe import/export, undo, and the original/steered comparison for Qwen3.5-4B. It declares no license, and this repository does not grant one.
+
+## What we added
+
+**Steering**
+
+- Word concepts: steer the residual stream toward a word, with a gain per layer drawn on an equalizer and a log-scale amplitude.
+- Live comparison: regenerate responses automatically after each recipe edit.
+- The original response is cached, so changing the recipe only regenerates the steered one.
+
+**Seeing what the model does**
+
+- Activity: live activation magnitude of every neuron on the 3D map, for each generated token.
+- Impact: how much every neuron differs from an unsteered copy of the model run on the same text, including downstream effects.
+- Heatmap of all layers by generated token, plus how steering propagates through the layers for a selected token.
+- Weights: down-projection weight magnitudes.
+
+**Finding and inspecting neurons**
+
+- Word search: neurons that steer toward a word, write it, write against it, or fire on it.
+- Neuron card: the tokens a neuron pushes up or down, and the generated tokens it fires on most.
+
+**Models and workspace**
+
+- Qwen3.5-0.8B (559 MB) alongside 4B, with recipes and settings stored separately per model.
+- Workspace with independent, resizable panes, a single header, and reworked mobile layouts.
+
+**Code**
+
+- The single 1.5 MB `index.html` is split into JavaScript modules built with Vite; the inference engine loads only when requested.
+- Unit and browser tests, linting, formatting, and a screenshot script.
+- Automatic deployment to GitHub Pages.
+
 ## Develop
 
 Use Node 24+ (required by aexlint).
@@ -101,3 +138,7 @@ npm run preview
 ```
 
 Serve **`dist/`**, not the source checkout, on any static host. Asset URLs are relative so subdirectory hosting works. The README frontmatter configures a build for Hugging Face Static Spaces; no server backend is needed. The large, separately loaded inference chunk produces Vite's bundle-size warning by design. No deployment is performed by these commands.
+
+### GitHub Pages
+
+`.github/workflows/pages.yml` tests, builds, and deploys `dist/` on every push to `main`. The repository must be public, with **Settings → Pages → Source** set to **GitHub Actions**; while it is private, the workflow only tests and builds. Pages serves over HTTPS, as WebGPU requires.
